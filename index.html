@@ -190,12 +190,15 @@ function cta(x,y,w,h,txt,fn,primary=true){
  at(w2-42,0,.89);path('M-9 -10 L0 0 L-9 10 M4 -10 L13 0 L4 10',null,ink,4);end();end();
  button(txt,x-w/2,y-h/2,w,h,fn)
 }
+function drawPortraitHead(i){
+ at(0,[2,6,9,3,5,3,4,1,6,1][i],[.388,.56,.475,.569,.55,.557,.501,.515,.498,.48][i]);head(i);end();
+}
 function portrait(i,x,y,k){
  let a=animals[i],sel=pick===i;
  at(x,y,k);oval(0,0,40,40,sel?acid:'#0d1928cf',sel?acid:'#d7e5fb66',sel?3:1.4);
  c.save();c.beginPath();c.arc(0,0,36,0,TAU);c.clip();oval(0,0,36,36,sel?'#303a45':'#141e2899');
  if(!sel)c.globalAlpha=.82;
- at(0,[2,6,9,3,5,3,4,1,6,1][i],[.388,.56,.475,.569,.55,.557,.501,.515,.498,.48][i]);head(i);end();c.restore();
+ drawPortraitHead(i);c.restore();
  if(sel){oval(30,26,10,10,acid);path('M25 26 L29 30 L35 23',null,ink,2.5)}
  end();button('选择'+a[0],x-45*k,y-45*k,90*k,90*k,()=>choose(i))
 }
@@ -262,6 +265,25 @@ room.innerHTML=`<style>
 #duel-room form{display:flex;justify-content:space-between;margin-top:10px}
 #duel-room small{display:block;color:#9cb5ca;font-size:12px;line-height:1.55;margin-top:12px}
 #duel-room strong{font:bold 38px monospace;letter-spacing:6px;color:#dbff44}
+#duel-room .duel-drivers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#duel-room .duel-drivers button{height:auto;padding:3px 0 5px;font-size:13px;color:white;background:#203c56;border:1px solid #527490;line-height:1.18}
+#duel-room .duel-drivers canvas{position:static;display:block;margin:0 auto;width:clamp(30px,6vh,46px);height:auto;pointer-events:none}
+#duel-room .duel-drivers .mine{background:#dbff44;color:#101d2d;border-color:#dbff44}
+#duel-room .duel-drivers .taken{background:#263240;color:#ffb39b;border-color:#a9716a}
+#duel-room .taken canvas{opacity:.42;filter:grayscale(1)}
+#duel-room .versus{display:flex;align-items:center;justify-content:space-between;margin:10px 0;font-weight:850}
+#duel-room .versus span{color:#ffb39b}
+#duel-room .versus i{color:#728ca7;font:italic 900 14px Arial}
+#duel-room p.tip{font-size:13px;text-align:center;margin:8px 0}
+@media(max-height:460px){
+ #duel-room{padding:10px 18px}
+ #duel-room h2{font-size:19px}
+ #duel-room p.course{position:absolute;top:6px;right:48px;font-size:12px}
+ #duel-room .versus{margin:6px 0;font-size:14px}
+ #duel-room .confirm{height:39px}
+ #duel-room #duel-close{top:2px;right:8px;width:34px;height:34px}
+ #duel-room #duel-close:focus-visible{outline:2px solid #acc5db;outline-offset:-4px}
+}
 #duel-room footer{color:#ffdc83;font-size:14px;margin-top:9px}
 </style><button id="duel-close" aria-label="关闭房间">×</button><h2><em>PVP</em>　好友对决</h2><section></section>`;
 document.body.append(room);
@@ -274,14 +296,13 @@ function closeDuel(){
 }
 room.oncancel=e=>{e.preventDefault();home()};
 room.querySelector('button').onclick=()=>home();
-const driverName=i=>animals[i][0]+' · '+animals[i][1];
 function openDuel(error=''){
  if(duel)home();
  releaseControls();if(!room.open)room.showModal();
- pane.innerHTML=`<p>我选了 ${driverName(pick)}　·　纯双人</p>
+ pane.innerHTML=`<p>两位玩家　·　进房后自由选角</p>
  <button>创建房间 · ${tracks[course].title}</button>
  <form><input aria-label="房间号" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 位房间号"><button id="duel-join">加入房间</button></form>
- <footer></footer><small>建房前选好赛道和车手。好友扫原码，选车后输入房间号。房间号只分享给好友。<br>联机使用 PeerJS，直连可能向对方显示网络地址。</small>`;
+ <footer></footer><small>房主选好赛道建房，好友扫原码输入房间号。房间号只分享给好友。<br>联机使用 PeerJS，直连可能向对方显示网络地址。</small>`;
  const field=pane.querySelector('input'),note=pane.querySelector('footer');note.textContent=error;
  pane.querySelector('button').onclick=()=>connectDuel(true);
  field.oninput=()=>field.value=field.value.replace(/\D/g,'');
@@ -297,17 +318,52 @@ function peerLibrary(){
  });
  return peerLoading
 }
+function announceDrivers(r,denied=false){
+ sendDuel(['picks',r.mine,r.other,r.ready,denied]);lobby()
+}
 function lobby(){
  const r=duel;
- pane.innerHTML=`<p>${tracks[course].title}　/　房间号</p><strong>${r.code}</strong>
- <p>${r.other==null?'等待好友输入房间号…':driverName(pick)+'　VS　'+driverName(r.other)}</p>
- <button disabled>等待好友加入</button><small>保持游戏在前台，关闭窗口将退出房间。</small>`;
- if(r.other==null)return;
- const action=pane.querySelector('button');
- action.disabled=r.host?!r.ready:r.ready;
- action.textContent=r.host?(r.ready?'开始对决':'等待好友准备'):(r.ready?'等待房主开赛':'我准备好了');
- action.onclick=()=>{unlock();if(r.host){r.phase='loading';action.disabled=true;action.textContent='准备赛道…';sendDuel(['load'])}
- else{r.ready=true;sendDuel(['ready']);lobby()}}
+ if(r.phase!=='lobby'){
+  pane.innerHTML=`<p>${tracks[course].title}　/　房间号</p><strong>${r.code}</strong>
+  <p>等待好友输入房间号…</p><small>好友加入后双方自由选角。保持游戏在前台。</small>`;return
+ }
+ const both=validDriver(r.mine)&&validDriver(r.other)&&r.mine!==r.other;
+ const name=i=>validDriver(i)?animals[i][0]:'待选';
+ pane.innerHTML=`<p class="course">${tracks[course].title}　/　房间 ${r.code}</p>
+ <div class="versus"><em>我 · ${name(r.mine)}</em><i>VS</i><span>好友 · ${name(r.other)}</span></div>
+ <div class="duel-drivers"></div>
+ <p class="tip">${r.denied?'好友抢先选了这位，请另选一位':validDriver(r.mine)?animals[r.mine][6]+'　·　冷却 '+animals[r.mine][8]+' 秒':'点头像选车手，好友已选的不能重复选'}</p>
+ <button class="confirm"></button>`;
+ const grid=pane.querySelector('.duel-drivers');
+ animals.forEach((a,i)=>{
+  const own=i===r.mine,taken=i===r.other;
+  const btn=document.createElement('button'),pic=document.createElement('canvas');
+  btn.type='button';btn.setAttribute('aria-label',a[0]);btn.setAttribute('aria-pressed',String(own));
+  btn.disabled=taken||(!r.host&&r.ready);
+  btn.className=taken?'taken':own?'mine':'';
+  pic.width=pic.height=92;
+  const prevCtx=c;
+  try{c=pic.getContext('2d');c.lineJoin=c.lineCap='round';
+   at(46,46,1.11);drawPortraitHead(i);end()
+  }finally{c=prevCtx}
+  btn.append(pic,document.createTextNode(taken?'好友':own?'已选':a[0]));
+  btn.onclick=()=>{
+   if(duel!==r||r.phase!=='lobby'||own||i===r.other)return;
+   unlock();r.denied=false;
+   if(r.host){r.mine=i;choose(i);r.ready=false;announceDrivers(r)}
+   else sendDuel(['driver',i])
+  };
+  grid.append(btn)
+ });
+ const action=pane.querySelector('.confirm');
+ action.disabled=!both||(r.host&&!r.ready);
+ action.textContent=!both?(validDriver(r.mine)?'等待好友选车手':'请先选择车手'):r.host?(r.ready?'开始对决':'等待好友准备'):(r.ready?'已准备 · 点击取消':'我准备好了');
+ action.onclick=()=>{
+  unlock();if(!both||r.phase!=='lobby')return;
+  action.disabled=true;
+  if(r.host&&r.ready){r.phase='loading';action.textContent='准备赛道…';sendDuel(['load',r.mine,r.other])}
+  else if(!r.host)sendDuel(['ready',r.mine,r.other,!r.ready])
+ }
 }
 function sendDuel(msg){
  const r=duel;if(!r?.line?.open||r.left)return;
@@ -318,7 +374,7 @@ async function connectDuel(host,code){
  unlock();
  const random=()=>crypto.getRandomValues(new Uint32Array(1))[0];
  code=code||String(100000+random()%900000);
- const prefix='zoo458-duel1-',now=performance.now();
+ const prefix='zoo458-duel3-',now=performance.now();
  const r=duel={host,code,course,phase:'link',ready:false,since:now,last:now,input:0,wheel:0,fuel:1,draft:0};
  pane.innerHTML='<p>正在连接房间…</p>';
  const fail=msg=>{if(duel===r)openDuel(msg)};
@@ -337,7 +393,7 @@ async function connectDuel(host,code){
   function bind(line){
    if(r!==duel||r.line){line.on('open',()=>line.close());return}
    r.line=line;r.since=performance.now();r.phase='link';
-   line.on('open',()=>{if(r!==duel)return;r.last=performance.now();if(!host)sendDuel(['join',pick])});
+   line.on('open',()=>{if(r!==duel)return;r.last=performance.now();if(!host)sendDuel(['join'])});
    line.on('data',m=>{
     if(r!==duel||!Array.isArray(m))return;r.last=performance.now();
     try{duelMessage(r,m)}catch{fail('双方版本或数据不同，请刷新再试。')}
@@ -357,6 +413,7 @@ async function connectDuel(host,code){
 // Only the host advances physics. The guest sends buttons, never positions or results.
 function beginDuel(){
  const r=duel;
+ if(!validDriver(r.other)||r.other===pick){openDuel('两位车手需要选择不同动物。');return}
  Object.assign(r,{phase:'play',lastScene:null,input:0,wheel:0,fuel:1,draft:0,frame:null,next:0,lastKey:null,nextKey:0,halt:false,again:false,otherAgain:false});
  room.close();start();if(!r.host)me=cars[1]
 }
@@ -364,16 +421,29 @@ function duelMessage(r,m){
  const [op,v,k]=m;
  if(op==='ping')return;
  if(r.phase==='link'){
-  if(!validDriver(v))return;
-  if(r.host&&op==='join'){r.other=v;sendDuel(['room',pick,course])}
-  else if(!r.host&&op==='room'&&Number.isInteger(k)&&tracks[k]){
-   r.other=v;course=k;lengthM=tracks[k].len;redrawUI=true
+  if(r.host&&op==='join')sendDuel(['room',course]);
+  else if(!r.host&&op==='room'&&Number.isInteger(v)&&tracks[v]){
+   course=v;lengthM=tracks[v].len;redrawUI=true
   }else return;
-  r.phase='lobby';lobby();return
+  r.mine=r.other=null;r.phase='lobby';lobby();return
  }
  if(r.phase==='lobby'){
-  if(op==='ready'&&r.host){r.ready=true;lobby()}
-  if(op==='load'&&!r.host&&r.ready){beginDuel();sendDuel(['loaded'])}
+  // The host commits one pick at a time. Stale requests can never claim the same car twice.
+  if(r.host){
+   if(op==='driver'&&!r.ready&&validDriver(v)){
+    const denied=v===r.mine;
+    if(!denied)r.other=v;
+    announceDrivers(r,denied)
+   }
+   if(op==='ready'&&validDriver(r.mine)&&validDriver(r.other)&&v===r.other&&k===r.mine&&v!==k){
+    r.ready=m[3]===true;announceDrivers(r)
+   }
+  }else if(op==='picks'&&(v===null||validDriver(v))&&(k===null||validDriver(k))&&(v===null||v!==k)){
+   if(validDriver(k)&&k!==r.mine)choose(k);
+   r.other=v;r.mine=k;r.ready=m[3]===true;r.denied=m[4]===true;lobby()
+  }else if(op==='load'&&r.ready&&r.mine===k&&r.other===v&&v!==k){
+   beginDuel();sendDuel(['loaded'])
+  }
   return
  }
  if(r.phase==='loading'&&r.host&&op==='loaded'){beginDuel();syncDuel();return}
