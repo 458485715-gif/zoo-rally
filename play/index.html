@@ -57,7 +57,7 @@ const ink='#162c48',cream='#fff9e6',sun='#ffda3a',white='#fff';
 const clamp=(v,a,b)=>max(a,min(b,v)),mix=(a,b,t)=>a+(b-a)*t,mod=(v,n)=>(v%n+n)%n;
 let W,H,D,port,T=0,U=1,X=0,Y=0,R,B,scene='menu',pick=0,help=false,sound=true,choosing=0,blink=0;
 const animals=[
- ['大象','阿吨','#ff5149','#bc283c','#ff9680','#ffb8a5',"高压水炮","水炮横扫前方48米，冲散车辆和陷阱。",11,"#56dcff"],
+ ['大象','阿吨','#ff5149','#bc283c','#ff9680','#ffb8a5',"高压水炮","水炮横扫前方48米，水花凝成冰面，让对手打滑。",11,"#56dcff"],
  ['松鼠','栗栗','#26d6b0','#05868e','#89ffe0','#9af1cb',"松果炸弹","追踪前车，爆炸让周围对手腾空翻转。",7,"#ffb268"],
  ['兔子','跳跳','#ffbc24','#e3731f','#ffec86','#ffe19a',"震地跳","跃起砸地，震飞14米内的对手。",10,"#ffadc7"],
  ['企鹅','冰仔','#4da7ff','#3853b3','#a6ecff','#acddff',"冰冻","冻住直径24米内的对手1.2秒。",8,"#89ebff"],
@@ -66,7 +66,7 @@ const animals=[
  ['猴子','皮皮','#ff487f','#94194b','#ff8ba1','#ffd2ae',"香蕉皮","分两次丢皮，变道可封两条线。",10,"#ffdc47"],
  ['刺猬','刺刺','#cfe942','#748f0b','#ebff95','#ddf4a3','刺球冲锋','加速旋转冲刺2.6秒，碰墙反弹，撞飞对手。',8,'#ffe47b'],
  ['羊驼','咘咘','#70edfa','#177b98','#cffaff','#f8e9bf','水泡弹','追击前方78米内的车，悬停1.5秒。',10,'#81efff'],
- ['猛牛','轰轰','#fc7035','#9a3222','#ffbf5e','#ffe6c7','甩铁链','铁链甩两圈，击退近车，能挡松果和水泡。',11,'#ffab55']
+ ['猛牛','轰轰','#fc7035','#9a3222','#ffbf5e','#ffe6c7','甩铁链','铁链甩两圈，击退近车、弹回松果、击破水泡。',11,'#ffab55']
 ];
 let storeGet=(k,d)=>{try{return localStorage.getItem('zoo-'+k)??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem('zoo-'+k,v)}catch{}};
 pick=clamp(+storeGet('driver',0)||0,0,animals.length-1);sound=storeGet('sound','1')==='1';
@@ -529,6 +529,7 @@ room.innerHTML=`<style>
 }
 #duel-room .versus>*{flex:1;text-align:center;font-size:clamp(11px,3vw,14px);font-style:normal}
 #duel-room .versus{gap:3px}
+#duel-room:has(.duel-drivers){margin:max(3dvh,50dvh - 290px) auto auto}
 #duel-room .duel-drivers button::after{inset:0}
 @media(max-height:460px) and (min-width:560px){
  #duel-room .course{margin:3px 0}
@@ -537,7 +538,7 @@ room.innerHTML=`<style>
  #duel-room .duel-drivers button{min-height:42px}
  #duel-room .confirm{height:36px}
 }
-</style><button id="duel-close" aria-label="关闭房间">×</button><h2><em>多人PVP</em> <span style="font:600 12px system-ui;color:#a9c4df">联机 02</span></h2><section></section>`;
+</style><button id="duel-close" aria-label="关闭房间">×</button><h2><em>多人PVP</em> <span style="font:600 12px system-ui;color:#a9c4df">联机 03</span></h2><section></section>`;
 document.body.append(room);
 const pane=room.querySelector('section');
 function closeDuel(){
@@ -591,7 +592,7 @@ function skillInfo(id,role){
  const a=animals[id];
  return '<div><b>'+role+' · '+a[6]+' '+a[8]+'秒</b><span>'+a[7]+(id===5?'':' <strong class="perk">命中加速'+hitBoost[hitType[id]]+'秒</strong>')+'</span></div>'
 }
-const protocol='racing6',emptySeat=()=>({id:null,ready:false});
+const protocol='racing7',emptySeat=()=>({id:null,ready:false});
 const validDriver=i=>Number.isInteger(i)&&i>=0&&i<animals.length;
 function sendDuel(msg,to){
  const r=duel;if(!r||r.left)return;
@@ -615,34 +616,42 @@ function lobby(){
   return '<'+tag+'>'+(i?'P'+(i+1):'房主')+(i===r.seat?' (我)':'')+' · '+name(s.id)+(i&&s.ready?' ✓':'')+'</'+tag+'>'
  }).join('');
  const roomTitle=r.mode==='public'?'<span class="matching">快速匹配</span>':'房间 <strong>'+r.code+'</strong>';
- pane.innerHTML='<p class="course">'+tracks[course].title+'　'+n+'/3　'+roomTitle+'</p>'+
- '<div class="versus">'+players+'</div><footer class="net-info" role="status"></footer><div class="duel-drivers"></div>'+
- '<div class="tip" aria-live="polite">'+(r.denied?'<aside>这位车手已被选走，请换一个。</aside>':'')+
- skillInfo(mine.id,'我')+r.slots.map((s,i)=>i!==r.seat&&validDriver(s.id)?skillInfo(s.id,i?'P'+(i+1):'房主'):'').join('')+'</div><button class="confirm"></button>';
- const grid=pane.querySelector('.duel-drivers');
+ // Keep each hit target alive across roster updates, including mid-touch.
+ let grid=pane.querySelector('.duel-drivers');
+ if(!grid){
+  pane.innerHTML='<p class="course"></p><div class="versus"></div><footer class="net-info" role="status"></footer><div class="duel-drivers"></div><div class="tip" aria-live="polite"></div><button class="confirm"></button>';
+  grid=pane.querySelector('.duel-drivers');
+  animals.forEach((a,i)=>{
+   const btn=document.createElement('button'),pic=document.createElement('canvas');
+   btn.type='button';btn.setAttribute('aria-label',a[0]);
+   pic.width=pic.height=92;
+   const prevCtx=c;
+   try{c=pic.getContext('2d');c.lineJoin=c.lineCap='round';
+    at(46,46,1.11);drawPortraitHead(i);end()
+   }finally{c=prevCtx}
+   btn.append(pic,document.createTextNode(''));btn.title=a[0]+' · '+a[6]+' · '+a[7];
+   btn.onclick=()=>{
+    if(duel!==r||r.phase!=='lobby'||r.slots.some(s=>s.id===i))return;
+    unlock();r.denied=false;
+    if(r.host){r.slots[0].id=i;choose(i);announceDrivers(r)}
+    else sendDuel(['driver',i])
+   };
+   grid.append(btn)
+  })
+ }
+ pane.querySelector('.course').innerHTML=tracks[course].title+'　'+n+'/3　'+roomTitle;
+ pane.querySelector('.versus').innerHTML=players;
+ pane.querySelector('.tip').innerHTML=(r.denied?'<aside>这位车手已被选走，请换一个。</aside>':'')+
+  skillInfo(mine.id,'我')+r.slots.map((s,i)=>i!==r.seat&&validDriver(s.id)?skillInfo(s.id,i?'P'+(i+1):'房主'):'').join('');
  animals.forEach((a,i)=>{
-  const own=i===mine.id,taken=!own&&r.slots.some(s=>s.id===i);
-  const btn=document.createElement('button'),pic=document.createElement('canvas');
-  btn.type='button';btn.setAttribute('aria-label',a[0]);btn.setAttribute('aria-pressed',String(own));
-  btn.disabled=taken||mine.ready;
-  btn.className=taken?'taken':own?'mine':'';
-  pic.width=pic.height=92;
-  const prevCtx=c;
-  try{c=pic.getContext('2d');c.lineJoin=c.lineCap='round';
-   at(46,46,1.11);drawPortraitHead(i);end()
-  }finally{c=prevCtx}
-  btn.append(pic,document.createTextNode(taken?'已占用':own?'已选':a[6]));btn.title=a[0]+' · '+a[6]+' · '+a[7];
-  btn.onclick=()=>{
-   if(duel!==r||r.phase!=='lobby'||own||taken||mine.ready)return;
-   unlock();r.denied=false;
-   if(r.host){mine.id=i;choose(i);announceDrivers(r)}
-   else sendDuel(['driver',i])
-  };
-  grid.append(btn)
+  const btn=grid.children[i],own=i===mine.id,taken=!own&&r.slots.some(s=>s.id===i);
+  btn.disabled=taken;btn.className=taken?'taken':own?'mine':'';
+  btn.setAttribute('aria-pressed',String(own));
+  btn.lastChild.data=taken?'已占用':own?'已选':a[6]
  });
  const action=pane.querySelector('.confirm');
  action.disabled=r.host?!canStart:!validDriver(mine.id);
- action.textContent=!validDriver(mine.id)?'请先选择车手':r.host?(n===1?(r.mode==='public'?'正在匹配对手… · 可随时退出':'等待好友加入'):canStart?'开始对决':'等待车手准备'):(mine.ready?'已准备 · 点击取消':'我准备好了');
+ action.textContent=!validDriver(mine.id)?'请先选择车手':r.host?(n===1?(r.mode==='public'?'正在匹配对手… · 可随时退出':'等待好友加入'):canStart?'开始对决':'等待车手准备'):(mine.ready?'取消准备 · 可直接换动物':'我准备好了');
  action.onclick=()=>{
   unlock();if(duel!==r||r.phase!=='lobby')return;
   action.disabled=true;
@@ -657,7 +666,8 @@ function launchRoom(r){
 }
 function returnRoom(r,clear=true){
  releaseControls();keys={};touches={};fx=[];effects=[];help=false;scene='menu';redrawUI=true;choosing=T;
- r.phase='lobby';r.denied=false;r.frame=null;
+ r.phase='lobby';r.denied=r.wantDraft=r.peerDraft=false;r.frame=null;
+ for(const p of r.links)p.vote=false;
  for(const s of r.slots){s.ready=false;if(clear)s.id=null}
  if(!room.open)room.showModal()
 }
@@ -765,7 +775,7 @@ async function connectDuel(host,code,mode='fresh',pool=0,retry=0){
      if(m[0]!=='join'||p.rejected)return;
      const err=m[1]!==protocol?'版本不同，请刷新游戏。':r.phase!=='lobby'?'比赛已开始，请等待下一局。':r.slots.length>=3?'房间已满，最多 3 人。':'';
      if(err){p.rejected=true;sendDuel(['reject',err],line);setTimeout(p.leave,800);return}
-     p.joined=true;clearTimeout(expiry);r.links.push(p);r.slots.push(emptySeat());announceDrivers(r);return
+     p.joined=true;clearTimeout(expiry);r.links.push(p);r.slots.push(emptySeat());linkStatus('');announceDrivers(r);return
     }
     try{duelMessage(r,m,p);if(!host&&r.phase!=='link'){p.joined=true;clearTimeout(expiry)}}catch{p.leave()}
    });
@@ -818,9 +828,9 @@ function duelMessage(r,m,p){
  const seat=r.links.indexOf(p)+1;if(!seat)return;
  const s=r.slots[seat];
  if(r.phase==='lobby'){
-  if(op==='driver'&&!s.ready&&validDriver(v)){
+  if(op==='driver'&&validDriver(v)){
    const denied=r.slots.some(t=>t!==s&&t.id===v);
-   if(!denied)s.id=v;
+   if(!denied&&s.id!==v){s.id=v;s.ready=false}
    announceDrivers(r,denied?p:null)
   }
   if(op==='ready'&&validDriver(v)&&s.id===v){s.ready=k===true;announceDrivers(r)}
@@ -841,7 +851,8 @@ function duelMessage(r,m,p){
  if(scene!=='race'||a.finish)return;
  if(op==='skill'&&!a.cool&&!usePower(a))sendDuel(['miss'],p.line);
  if(op==='loot'&&a.loot===v)useLoot(a);
- if(op==='boost'&&d.fuel>=.999&&!disabled(a)){d.fuel=0;ignite(a)}
+ if(op==='landBoost'&&Number.isFinite(v)&&v<=elapsed+.01&&elapsed-v<=.32)catchLanding(a,v);
+ if(op==='boost'&&d.fuel>=.999&&!disabled(a)&&!inRecovery(a)){d.fuel=0;ignite(a)}
 }
 function commitDraft(r){
  if(scene==='end'||(r.wantDraft&&r.links.every(p=>p.vote))){returnRoom(r);announceDrivers(r)}
@@ -854,20 +865,20 @@ function requestDraft(){
  if(r.host)commitDraft(r);else sendDuel(['askDraft'])
 }
 function pickAgainAction(r){
- return [r.wantDraft?'等待对手确认':r.peerDraft?'同意重选技能':'重选技能',requestDraft]
+ return [r.wantDraft?'等待对手确认':r.peerDraft?'同意换动物':'换动物',requestDraft]
 }
 function duelPause(){
  const r=duel;
  modal('对决暂停',tracks[course].title+'　·　'+(r.mode==='public'?'快速匹配':'房间 '+r.code),
-  [animals[pick][0]+'　·　'+animals[pick][6],r.wantDraft?'等待对手确认':r.peerDraft?'对手想重选技能':'全员同意后可重新选角','重选将结束本局，房间保留'],
+  [animals[pick][0]+'　·　'+animals[pick][6],r.wantDraft?'等待对手确认':r.peerDraft?'对手想换动物':'全员同意后可重新选角','重选将结束本局，房间保留'],
   [['继续比赛',resume],pickAgainAction(r),['退出房间',home]])
 }
 function duelResult(){
  const r=duel,sorted=order(),drawn=abs(sorted[0].finish-sorted[1].finish)<.0005;
  const again=()=>{if(r.host){returnRoom(r,false);announceDrivers(r)}else sendDuel(['again'])};
  modal(drawn&&me.finish-sorted[0].finish<.0005?'同时冲线！':rank()===1?'对决胜利！':'第 '+rank()+' 名',tracks[course].title+'　·　多人PVP',
- sorted.map((a,i)=>(i+1)+'　'+animals[a.id][0]+(a===me?' (我)':'')+'　'+a.finish.toFixed(3)+' 秒').concat('再来一局将返回房间，由房主开赛'),
- [['再来一局',again],pickAgainAction(r),['退出房间',home]])
+ sorted.map((a,i)=>(i+1)+'　'+animals[a.id][0]+(a===me?' (我)':'')+'　'+a.finish.toFixed(3)+' 秒').concat('留在原房间，选好动物后由房主开赛'),
+ [['再来一局',again],['换动物',requestDraft],['退出房间',home]])
 }
 
 
@@ -1092,8 +1103,10 @@ function otherDrivers(dt){
 
 
 const carFields='d x v vx bump air duration peak boost jumps finish nitros slam zap flip knock flat rebound cool uses hits ice spin immune roll ball ricochet jet splash washed land stun rings streak bestRun shock cheer chain shove kickD kickX orb blow perfect drops fall recovery push slideDir stunt skims tricks gates loot shield turbo hitMask transfer'.split(' ');
+carFields.push('touchdown','caught','sparkAt','sparkId');
 const powerFields='x z age life speed x0 z0 y0 time hit'.split(' ');
-const powerNames=['burst','wave','ice','banana','acorn','waterball','bolt'];
+const powerNames=['burst','wave','ice','banana','acorn','waterball','bolt','slick'];
+carFields.push('skid','launchAt','launchEnd');
 const packDuel=(obj,fields)=>fields.map(k=>k==='finish'?obj.finish:Math.round((+obj[k]||0)*10000)/10000);
 function unpackDuel(obj,values,fields){
  if(values.length!==fields.length)throw Error();
@@ -1129,7 +1142,7 @@ function applyDuelFrame(r,m){
  const gaps=course===4?riftRoutes:jumpsForTrack(),gap=i=>Number.isInteger(i)?gaps[i]||null:null;
  const old=scene,before=Math.ceil(count),nitros=me.nitros,disabledBefore=disabled(me);
  const heard=cars.map(a=>[a.uses,a.hits,a.cheer]);
- const prevLoot=me.loot;
+ const prevLoot=me.loot,prevCatch=me.caught;
  if(scene!==state){releaseControls();redrawUI=true;r.wantDraft=r.peerDraft=false}
  scene=state;count=t;elapsed=e;bottle=f;draft=d;
  r.frame=performance.now();
@@ -1161,6 +1174,7 @@ function applyDuelFrame(r,m){
   }
   if(a.id===5&&a.roll&&a.cheer>cheer)raceCue(a,a)
  });
+ if(prevCatch!==2&&me.caught===2){spray(12);chime(8);say('漂亮落地！免费加速 0.8 秒',.8)}
  if(nitros<me.nitros){tone(114,.75,'triangle',.122,844);spray(22);say('涡轮全开！')}
  if(!struck&&!disabledBefore&&disabled(me)){flash=.3;tone(180,.3,'triangle',.1,50)}
 }
@@ -1187,7 +1201,7 @@ function pause(){
 function home(){if(duel||room.open)closeDuel();fx=[];scene='menu';help=false;keys={};touches={};redrawUI=true;choosing=T}
 function resume(){if(duel&&!duel.host){sendDuel(["resume"]);return}if(duel)duel.wantDraft=duel.peerDraft=false;scene=prev;redrawUI=true}
 function overlay(){
- if(help)modal('比赛怎么玩','PVE 单人六车 · 多人PVP 2–3 人',['① 右手按 ◀ ▶ 转向，松手回正','② 左手点加速，充满后可以再用','③ 攻击命中后加速，每次出招限一次',course===4?'④ 落在软糖上连弹，踩金垫守住近道':course===3?'④ 穿环加速，连中回充，松手停止横移':course===2?'④ 对准绿桥抄近道，绕开带电滚筒':course?'④ 看准摆锤，躲开吊箱和无人机':'④ 绕过轮胎墙，小心横滚的草球',course===4?'J 加速 · K 宝箱道具 · L 专属技能':'A/D 转向 · J 加速 · L 道具 · C 视角'],[['我知道了',()=>help=false]]);
+ if(help)modal('比赛怎么玩','PVE 单人六车 · 多人PVP 2–3 人',['① 右手按 ◀ ▶ 转向，松手回正','② 左手点加速，充满后可以再用','③ 攻击命中后加速，每次出招限一次',course===4?'④ 落在软糖上连弹，踩金垫守住近道':course===3?'④ 穿环加速，连中回充，松手停止横移':course===2?'④ 对准绿桥抄近道，绕开带电滚筒':course?'④ 看准摆锤，躲开吊箱和无人机':'④ 绕过轮胎墙，小心横滚的草球',course===4?'落地亮圈时点加速 · 免费冲刺':'被击飞后亮圈时点加速 · 免费冲刺'],[['我知道了',()=>help=false]]);
  else if(scene==='pause'&&duel)duelPause();
  else if(scene==='pause')modal('中场歇一歇',tracks[course].title,[animals[pick][0]+' '+animals[pick][1]+'  ·  '+animals[pick][6],'使用道具 '+me.uses+' 次 · 飞跃 '+me.jumps+' 次','目前第 '+rank()+' 名'],[['继续比赛',resume],['回到车库',home]]);
  else if(scene==='end'&&duel)duelResult();
@@ -1242,6 +1256,24 @@ function start(){releaseControls();bottle=1;prepareRoad();rushCam=paceCam=0;
   if(o.pass)b.pass=-o.pass;
   if(o.type==='hammer'){b.phase+=PI*.61;b.rate*=1.08}
   items.push(b)
+ }
+ // Stations are shared by all racers. Once the lead car is close, the
+ // destination is fixed so pursuing players can read the same line.
+ if(course===1)for(const i of [1,4,6,9]){
+  const g=flights[i],p=.54;
+  items.push({type:'windRing',g,z:g.z+p*g.len,alt:4*g.h*p*(1-p),x:0,got:0,swing:.52,lead:65})
+ }
+ if(course===3)for(const o of items){
+  if(o.type==='hoop'&&[372,845,1368,1650].includes(o.z%orbitHalf)){
+   o.swing=.58;o.lead=52
+  }
+ }
+ if(course===2||course===4){
+  const candy=course===4;
+  for(const g of candy?rifts:splits.filter(g=>g.i%2===1)){
+   items.push({type:'switchJump',g,z:g.end+(candy?134:82),span:candy?91:70,
+    x:0,got:0,swing:candy?.56:.62,lead:candy?73:56})
+  }
  }
  items.sort((a,b)=>a.z-b.z)
 
@@ -1343,6 +1375,41 @@ function chargeRift(a,gain){
  if(a===me)bottle=min(1,bottle+gain);
  else if(duel)duel.drivers[a.slot].fuel=min(1,duel.drivers[a.slot].fuel+gain)
 }
+function moveStations(){
+ for(const o of items){
+  if(!o.swing||o.got&lockedRock)continue;
+  o.x=o.swing*sin(elapsed*1.48+o.z*.017);
+  if(cars.some(a=>!a.finish&&a.d>=o.z-o.lead)){
+   o.got|=lockedRock;
+   if(me.d>o.z-96&&(!o.g||o.type==='windRing'||me.low===o.g))tone(765,.11,'sine',.048,992)
+  }
+ }
+}
+function tryStation(a,o){
+ if(o.got&(1<<a.slot))return;
+ o.got|=1<<a.slot;
+ if(a.finish||disabled(a)||a.fall||a.transfer)return;
+ if(o.type==='switchJump'){
+  if(a.low!==o.g||a.air||abs(a.x-o.x)>(course===4?.36:.32))return;
+  a.launchAt=o.z;a.launchEnd=o.z+o.span;a.air=a.duration=1;
+  a.peak=course===4?13:8;a.jumps++;a.recovery++;
+  a.boost=max(2.35,a.boost);a.v=max(a.v,48);
+  if(a===me){say(course===4?'棉花糖弹射 · 飞回金桥！':'飞跃换轨 · 抢回上层！',1.1);chime(10);spray(14)}
+ }else if(a.flight===o.g&&abs(a.x-o.x)<.34){
+  a.rings++;a.boost=max(a.boost,2.3);chargeRift(a,.3);
+  if(a===me){say('穿过风环 · 氮气 +30%',.68);chime(7);spray(10)}
+ }
+}
+function stationTip(){
+ if(me.launchEnd)return course===4?'飞回金桥 · 准备接下一段':'飞上绿桥 · 抢回近道';
+ const o=items.find(v=>v.swing&&v.z>me.d&&v.z-me.d<min(96,v.lead+22)&&
+  (v.type!=='switchJump'||v.g===me.low&&!me.transfer&&!me.fall));
+ if(!o)return '';
+ const h=o.type==='switchJump'?(course===4?'弹回金桥':'跃上绿桥'):o.type==='windRing'?'穿风环':'穿星环';
+ const delta=o.x-me.x,range=o.type==='switchJump'?.3:.32;
+ const hint=!(o.got&lockedRock)?'移动中':abs(delta)<range?'已对准':delta>0?'右移 ▶':'◀ 左移';
+ return h+' · '+hint+'  '+Math.ceil(o.z-me.d)+'m'
+}
 function passRift(a,o){
  const gate=o.type==='jaw',local=a===me;
  if(!gate&&a.low){
@@ -1428,7 +1495,7 @@ function fireTip(){
   if(g.spring)return abs(me.x-g.lane)<.29?'软糖垫已对准 · 连弹！':g.lane>me.x?'右移踩软糖  ▶':'◀  左移踩软糖';
   return (g.arch!=null&&me.streak?'穿门！':me.stunt?'空翻！':'飞跃！')+(abs(me.x-g.lane)<.29?'已对准绿区':g.lane>0?'向右落在绿区':'向左落在绿区')
  }
- const o=items.find(o=>o.type!=='skyGate'&&o.type!=='chests'&&o.z>me.d&&o.z<me.d+(o.type==='meteor'?o.lead+14:max(96,me.v*1.78)));
+ const o=items.find(o=>o.type!=='skyGate'&&o.type!=='chests'&&o.type!=='switchJump'&&o.z>me.d&&o.z<me.d+(o.type==='meteor'?o.lead+14:max(96,me.v*1.78)));
  if(o?.type==='jaw'){
   const lock=o.got&lockedRock;
   return (!lock?'糖门移动中 · 看青灯':abs(me.x-o.x)<=jawWidth(o)?'已对准 · 穿闸加速':me.x<o.x?'紧跟青灯  ▶':'◀  紧跟青灯')+'  '+Math.ceil(o.z-me.d)+'m'
@@ -1559,7 +1626,7 @@ function usePower(a){
 
 
  }
- else if(id===0){a.jet=jetTime;a.washed=0}
+ else if(id===0){a.jet=jetTime;a.washed=0;a.frostCast=false}
  else{
   const rear=id===6,z=a.d+(rear?-2.45:2.45);
   if(rear&&gapAt(z)){a.cool=0;a.uses--;if(a===me)say('过了断桥再放');return false}
@@ -1575,7 +1642,7 @@ function usePower(a){
 const cheerSeconds=1.34;
 function celebrate(a){
  if(a.cheered===a.uses||a.finish)return;
- a.cheered=a.uses;a.cheer=cheerSeconds;if(a.id===5&&a.roll)raceCue(a,a)
+ a.cheered=a.uses;a.cheer=cheerSeconds;if(a.id===5&&a.roll){a.sparkAt=elapsed;a.sparkId=5;raceCue(a,a)}
 }
 function impact(a,owner,type){
  if(a===owner||a.finish||a.air||disabled(a))return false;
@@ -1621,6 +1688,10 @@ function impact(a,owner,type){
  }
  if(a===me){flash=.27;say(({quake:'被兔子震飞了！',bolt:'被闪电击中！',ram:'被刺球撞飞！',waterball:'被气球包住了！',chain:'铁链扫过！',water:'被水炮冲开了！',acorn:'被松果炸飞了！',banana:'香蕉皮！',ice:'被冰冻了！'})[type])}
  if(type==='water')owner.washed++;
+ a.sparkAt=elapsed;a.sparkId=owner.id;
+ if(type==='acorn'||type==='ram'||type==='quake'){
+  a.touchdown=elapsed+(type==='acorn'?flipTime:a.knock);a.caught=0
+ }
  if(owner===me){say(type==='water'?'水炮冲开 '+owner.washed+' 辆车！':'命中'+animals[a.id][1]+' · 加速！')}
  return true
 }
@@ -1635,6 +1706,12 @@ const jetTime=1.56,jetLength=48;
 const jetWidth=d=>1.92+.14*d;
 function waterSweep(a){
  const range=jetLength*min(1,(jetTime-a.jet)*3.8);
+ if(!a.frostCast&&range>=jetLength){
+  a.frostCast=true;
+  const z=a.d+range-5;
+  if(!gapAt(z)&&!splitAt(z)&&!splitAt(a.d)&&z<lengthM-9)
+   effects.push({type:'slick',owner:a,z,x:a.x,low:null,life:3.8,age:0,hit:0})
+ }
  const within=(z,x,r)=>z>a.d&&z-a.d<range+r&&abs(x-a.x)*6.55<jetWidth(z-a.d)+r;
  for(const b of cars)if(sameDeck(a,b)&&within(b.d,b.x,1.13))impact(b,a,'water');
  for(const o of items)if(o.type==='hay'&&!o.cleared&&within(o.z,o.x,1.92)){
@@ -1648,6 +1725,7 @@ function waterSweep(a){
 function powerStep(dt){
  for(const a of cars){
   if(a.finish)continue;
+  a.skid=max(0,(a.skid||0)-dt);
   if(a.stun>0&&a.stun<=dt)a.v=8;
   if(a.ice>0&&a.ice<=dt+1e-9){a.ice=0;a.v=10;effects.push({type:'burst',low:a.low,owner:a,x:a.x,z:a.d,life:.32,age:0,time:1});if(a===me)tone(1180,.12,'triangle',.09,380)}
   if(a.peelDelay>0){
@@ -1660,7 +1738,7 @@ function powerStep(dt){
     }
    }
   }
-  if(a.cheer&&!disabled(a))a.cheer=max(0,a.cheer-dt);
+  if(a.cheer&&!a.ball&&!disabled(a))a.cheer=max(0,a.cheer-dt);
   if(a.chain)sweepChain(a,dt);
   if(a.orb>0){
    const old=a.orb;a.orb=max(0,old-dt);
@@ -1670,6 +1748,7 @@ function powerStep(dt){
    if(!a.orb){a.land=.35;a.v=12;if(a===me)tone(129,.14,'triangle',.12,53)}
   }
   if(a.flip>0){a.flip=max(0,a.flip-dt);if(a.flip<1e-7){a.flip=0;a.land=.35;if(a===me)tone(134,.16,'triangle',.115,48)}}
+  if(a.caught===1&&elapsed>=a.touchdown-1e-7)awardLanding(a);
   if(a.spin>0&&a.spin<=dt)a.v=10;
   if(a.flat>0){a.flat=max(0,a.flat-dt);if(a.flat<1e-7){a.flat=0;a.rebound=.31}}
   for(const key of ['shield','turbo','stun','shock','blow','ball','ricochet','splash','rebound','cool','zap','knock','roll','ice','spin','immune','jet','land'])a[key]=max(0,a[key]-dt);
@@ -1693,10 +1772,27 @@ function powerStep(dt){
  for(const o of effects){
   if(o.life<=0)continue;
   if(o.low&&o.z>=o.low.merge)o.low=null;
+  if(o.type==='slick'){
+   o.age+=dt;o.life-=dt;
+   if(o.age>.35)for(const b of cars){
+    if(b===o.owner||b.finish||b.air||!sameDeck(o,b)||abs(b.d-o.z)>5||abs(b.x-o.x)>.39||
+       (o.hit&(1<<b.slot))||disabled(b)||guarded(b))continue;
+    o.hit|=1<<b.slot;b.skid=.72;b.v*=.77;b.sparkId=3;b.sparkAt=elapsed;
+    celebrate(o.owner);if(b===me){say('冰面打滑！',.72);tone(580,.26,'triangle',.06,180)}
+   }
+   continue
+  }
   if(o.type==='acorn'||o.type==='waterball'&&!o.owner.blow){
    const blocker=cars.find(b=>b.id===9&&b.chain>0&&!b.finish&&b!==o.owner&&sameDeck(b,o)&&
     Math.hypot((b.x-o.x)*6.55,b.d-o.z)<=chainSize(b.chain));
    if(blocker){
+    if(o.type==='acorn'&&!o.hit){
+     o.hit=1;o.target=o.owner;o.owner=blocker;o.age=0;o.life=1.45;
+     o.speed=o.target.d>o.z?124:-96;
+     blocker.sparkId=9;blocker.sparkAt=elapsed;celebrate(blocker);
+     if(blocker===me||o.target===me){say(blocker===me?'铁链反弹松果！':'松果被打回来了！');chime(10)}
+     continue
+    }
     o.type='burst';o.age=0;o.life=.36;o.speed=0;o.time=2;
     if(blocker===me){say('铁链拦截！');chime(9)}
     continue
@@ -1736,18 +1832,18 @@ function powerStep(dt){
    continue
   }
   if(o.speed){
-   const target=cars.filter(b=>sameDeck(o,b)&&b!==o.owner&&!b.finish&&!b.air&&b.d>o.z&&b.d<o.z+72&&abs(b.x-o.x)<1.12).sort((a,b)=>a.d-b.d)[0];
+   const target=o.hit?o.target:cars.filter(b=>sameDeck(o,b)&&b!==o.owner&&!b.finish&&!b.air&&b.d>o.z&&b.d<o.z+72&&abs(b.x-o.x)<1.12).sort((a,b)=>a.d-b.d)[0];
    if(target)o.x+=clamp(target.x-o.x,-dt*1.72,dt*1.72)
   }
   o.age+=dt;o.life-=dt;o.z+=dt*o.speed;
   if(o.age<.048&&!o.speed)continue;
   if(gapAt(o.z)){o.life=0;continue}
   for(const b of cars){
-   if(!sameDeck(o,b)||abs(o.z-b.d)>=1.87||abs(o.x-b.x)>=((b.id===1?.204:.265)+(o.type==='acorn'?.10:o.type==='banana'?.06:0))||o.speed&&b.d<=o.owner.d)continue;
+   if(!sameDeck(o,b)||b===o.owner||abs(o.z-b.d)>=1.87||abs(o.x-b.x)>=((b.id===1?.204:.265)+(o.type==='acorn'?.10:o.type==='banana'?.06:0))||o.speed&&!o.hit&&b.d<=o.owner.d)continue;
    if(!impact(b,o.owner,o.type))continue;
    if(o.type==='acorn'&&b.flip){
     o.type='burst';o.z=b.d;o.x=b.x;o.speed=0;o.age=0;o.life=.43;
-    for(const v of cars)if(v!==b&&v.d>o.owner.d&&sameDeck(o,v)&&Math.hypot((v.x-o.x)*6.55,v.d-o.z)<blastRadius)impact(v,o.owner,'acorn')
+    for(const v of cars)if(v!==b&&(o.hit||v.d>o.owner.d)&&sameDeck(o,v)&&Math.hypot((v.x-o.x)*6.55,v.d-o.z)<blastRadius)impact(v,o.owner,'acorn')
    }
    else o.life=0;
    break
@@ -1756,8 +1852,25 @@ function powerStep(dt){
  effects=effects.filter(o=>o.life>0&&o.z<lengthM)
 }
 function releaseControls(){steerTouches.clear();wheelVal=0;keys={}}
+const inRecovery=a=>a.touchdown>0&&elapsed<=a.touchdown+.5;
+const landingLit=(a,t=elapsed)=>a.touchdown>0&&!a.caught&&abs(t-a.touchdown)<=.250001;
+function awardLanding(a){
+ a.caught=2;a.boost=max(a.boost,.8);a.v=max(a.v,cruise+8);
+ if(a===me){spray(12);chime(8);say('漂亮落地！免费加速 0.8 秒',.8)}
+}
+function catchLanding(a,t){
+ if(!landingLit(a,t)||a.finish||a.stun||a.fall||a.block)return;
+ a.caught=1;if(elapsed>=a.touchdown)awardLanding(a)
+}
 function nitro(){
- if(scene!=='race'||disabled(me)||me.finish)return;
+ if(scene!=='race'||me.finish)return;
+ if(inRecovery(me)){
+  if(landingLit(me)){
+   if(duel&&!duel.host)sendDuel(['landBoost',elapsed]);else catchLanding(me,elapsed)
+  }
+  return
+ }
+ if(disabled(me))return;
  if(bottle<.999){say('加速自动恢复中',.7);return}
  if(duel&&!duel.host){sendDuel(['boost']);return}bottle=0;ignite(me);tone(114,.75,'triangle',.122,844);spray(22);say('涡轮全开！')
 }
@@ -1917,7 +2030,9 @@ function controls(){
  const rad=(port?45:52)*u,split=R-10*u-2*rad,active=direction();
  for(const side of [-1,1])turnButton(split+side*rad,baseY,rad,side,active);
 
- circleButton(actionX,baseY,49*u,bottle>=.999?'加速':floor(bottle*100)+'%',bottle>=.999?sun:'#a0b4ca',me.boost>0,bottle,'nitro');
+ const free=landingLit(me);
+ if(free)oval(actionX,baseY,55*u,55*u,null,'#61fff5',(4+sin(elapsed*31))*u);
+ circleButton(actionX,baseY,49*u,free?'点！':me.caught===1?'就绪':bottle>=.999?'加速':floor(bottle*100)+'%',free?'#61fff5':bottle>=.999?sun:'#a0b4ca',free||me.boost>0,free?1:bottle,'nitro');
  circleButton(actionX,baseY-107*u,46*u,me.cool>0?Math.ceil(me.cool)+'秒':disabled(me)?(me.stun?'眩晕':me.orb?'悬空':me.flip||me.flat||me.spin||me.knock?'眩晕':me.block?'碰撞':'冰冻'):me.air&&pick!==4&&pick!==2?'落地':animals[pick][6],white,me.cool<=0&&!disabled(me)&&(!me.air||pick===4||pick===2),1-me.cool/animals[pick][8],'power');
  if(course===4)lootControl(actionX,baseY-206*u,u);
 }
@@ -1966,6 +2081,9 @@ function race(){
 }
 // Pick a passing lane before a burst, then commit to it until the cars are clear.
 function rivalLine(a,turn){
+ const moving=items.find(o=>o.swing&&o.z>a.d&&o.z-a.d<o.lead&&
+   (o.type==='windRing'||o.type==='switchJump'&&a.low===o.g&&!a.transfer));
+ if(moving&&(a.slot+floor(moving.z))%3!==0)return clamp((moving.x-a.x)*3.8,-1,1);
  const z=a.d;
  if(course===4&&!a.flight){
   const bridge=splitAt(z);
@@ -2037,11 +2155,11 @@ function advance(dt){
  stepParticles(dt);
  if(scene==='count'){let before=Math.ceil(count);count-=dt;if(Math.ceil(count)!==before)tone(count<=0?880:440,.24,'triangle',.13);if(count<=0){scene='race';say('出发！',.88)}return}
  if(scene!=='race')return;
- elapsed+=dt;if(course===4){moveJaws();lockRocks()}powerStep(dt);driveStep(dt);if(duel)otherDrivers(dt);for(let o of items)if(o.cleared)o.x=o.initial+o.sideways*(elapsed-o.cleared)*3.9;else if(o.type==='hay'||o.type==='drone')o.x=(o.type==='hay'?hayX:droneX)(o.z,elapsed);ttl-=dt;flash-=dt;
+ elapsed+=dt;if(course)moveStations();if(course===4){moveJaws();lockRocks()}powerStep(dt);driveStep(dt);if(duel)otherDrivers(dt);for(let o of items)if(o.cleared)o.x=o.initial+o.sideways*(elapsed-o.cleared)*3.9;else if(o.type==='hay'||o.type==='drone')o.x=(o.type==='hay'?hayX:droneX)(o.z,elapsed);ttl-=dt;flash-=dt;
  let slip=cars.slice(1).some(a=>sameDeck(a,me)&&!a.orb&&a.d>me.d+3&&a.d<me.d+22&&abs(a.x-me.x)<.22);
  draft=clamp(draft+dt*(slip?1.3:-2),0,1);
  for(let a of cars){
- if(a.finish)continue;if(a.transfer)a.transfer=max(0,a.transfer-dt);let local=a===me,player=local||!!duel,raw=local?direction():duel?.drivers[a.slot].input;if(!a.roll&&!a.ball&&!a.turbo)a.boost=max(0,a.boost-dt);if(!a.flight&&!a.fall){a.air=max(0,a.air-dt);if(!a.air&&a.slam)stomp(a)}if(a.ball&&(disabled(a)||a.fall))a.ball=a.ricochet=0;if(a.stun>0||a.orb>0||a.ice>0||a.spin>0||a.flat>0)continue;a.bump=max(0,a.bump-dt);a.cd-=dt;
+ if(a.finish)continue;if(a.transfer)a.transfer=max(0,a.transfer-dt);let local=a===me,player=local||!!duel,raw=local?direction():duel?.drivers[a.slot].input;if(!a.roll&&!a.ball&&!a.turbo)a.boost=max(0,a.boost-dt);if(!a.flight&&!a.fall&&!a.launchEnd){a.air=max(0,a.air-dt);if(!a.air&&a.slam)stomp(a)}if(a.ball&&(disabled(a)||a.fall))a.ball=a.ricochet=0;if(a.stun>0||a.orb>0||a.ice>0||a.spin>0||a.flat>0)continue;a.bump=max(0,a.bump-dt);a.cd-=dt;
  let k=clamp((routeAngle(a.d+7,a.low)-routeAngle(a.d-7,a.low))*3.85,-1,1);
  let dir=local?wheelVal:duel?duel.drivers[a.slot].wheel:rivalLine(a,k);
  if(!player&&a.ball&&!a.flight&&!a.low&&!splitAt(a.d)){
@@ -2078,6 +2196,7 @@ function advance(dt){
   }
  }
  if(a.flip)steer=0;
+ if(a.skid&&!a.air)response=3.2;
  if(!a.ball||!a.ricochet||a.flight)a.vx=mix(a.vx,steer,min(1,dt*response));
  a.x=clamp(a.x+a.vx*dt,-1,1);
  if(a.ball&&!a.air&&abs(a.x)>=1&&a.vx*a.x>0){
@@ -2092,8 +2211,8 @@ function advance(dt){
  else if(a.boost>0)target+=player?nitroGain:2*[8.25,10.5,10.6,10.7,10.8][course];
  if(player&&(local?draft:duel.drivers[a.slot].draft)>.66)target+=4;
  if(abs(a.x)>.887&&!a.air&&!a.ball&&!a.shield)target*=.74;
- if(a.flight)target=max(target,48);if(a.bump>0)target*=.67;if(a.shock)target*=1-.67*ease(a.shock/.92);if(a.flip>0)target*=.49;if(a.zap>0)target*=.48+.52*(1-a.zap/zapTime)**3;
- a.v=mix(a.v,target,dt*(a.turbo?5.6:a.ball?6.4:a.zap?2.8:a.roll?4.6:a.boost?3.4:1.85));let old=a.d,run=a.v*dt/(a.low?lowerDistance(a.d,a.low):1);
+ if(a.flight||a.launchEnd)target=max(target,48);if(a.bump>0)target*=.67;if(a.shock)target*=1-.67*ease(a.shock/.92);if(a.flip>0)target*=.49;if(a.zap>0)target*=.48+.52*(1-a.zap/zapTime)**3;
+ a.v=mix(a.v,target,dt*(a.turbo?5.6:a.ball?6.4:a.zap?2.8:a.roll?4.6:a.boost?3.4:1.85));let old=a.d,run=a.v*dt/(a.low&&!a.launchEnd?lowerDistance(a.d,a.low):1);
  if(a.shove){
   const w=a.shove/.38;a.shove=max(0,a.shove-dt);
   if(a.air||disabled(a)){a.shove=0}else{
@@ -2105,6 +2224,13 @@ function advance(dt){
   }
  }
  a.d+=run;
+ if(a.launchEnd){
+  a.air=clamp((a.launchEnd-a.d)/(a.launchEnd-a.launchAt),0,1);
+  if(!a.air){
+   a.low=null;a.launchAt=a.launchEnd=0;a.land=.35;
+   if(a.slam)stomp(a)
+  }
+ }
  if(local&&old<lengthM/2&&a.d>=lengthM/2)say("后半程 · 还剩 "+lengthM/2+" 米",1.35);
  if(a.flight){
   const g=a.flight;a.air=clamp((g.end-a.d)/g.len,0,1);
@@ -2159,6 +2285,10 @@ function advance(dt){
   a.low=null;if(local)say('双轨汇合 · 小心抢道！',1.16)
  }
  for(let o of items){
+ if(o.type==='windRing'||o.type==='switchJump'){
+  if(old<o.z&&a.d>=o.z)tryStation(a,o);
+  continue
+ }
  if(o.type==='chests'){
   if(old<o.z&&a.d>=o.z&&!(o.got&(1<<a.slot))){o.got|=1<<a.slot;collectChest(a,o)}
   continue
@@ -2380,8 +2510,8 @@ const pool=[],palette=new Map(),tr=new THREE.Object3D(),stack=[new THREE.Matrix4
 function batch(g,cap,m=mat){let o=new THREE.InstancedMesh(g,m,cap);o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);o.frustumCulled=false;o.count=0;world.add(o);pool.push(o);return o}
 const cube=batch(new THREE.BoxGeometry(),1850),bubble=batch(new THREE.SphereGeometry(1,18,12),520),rock=batch(new THREE.IcosahedronGeometry(1,0),510),soft=batch(rounded(),256),drum=batch(new THREE.CylinderGeometry(1,1,1,24),340),tip=batch(new THREE.ConeGeometry(1,1,9),270),ring=batch(new THREE.TorusGeometry(1,.155,7,24),40),glow=batch(new THREE.BoxGeometry(),520,plain),disc=batch(new THREE.SphereGeometry(1,12,7),550,plain),shade=batch(new THREE.CircleGeometry(1,24),125,new THREE.MeshBasicMaterial({color:0x202445,opacity:.31,transparent:true,depthWrite:false}));
 let starShape=new THREE.Shape();for(let i=0;i<10;i++){let a=i*PI/5+PI/2,r=i%2?.54:1;starShape[i?'lineTo':'moveTo'](r*cos(a),r*sin(a))}starShape.closePath();
-const gem=batch(new THREE.ExtrudeGeometry(starShape,{depth:.25,bevelThickness:.09,bevelSize:.065,bevelSegments:1}),50);
-const signalRing=batch(new THREE.TorusGeometry(1,.046,6,48),16,plain);
+const gem=batch(new THREE.ExtrudeGeometry(starShape,{depth:.25,bevelThickness:.09,bevelSize:.065,bevelSegments:1}),80);
+const signalRing=batch(new THREE.TorusGeometry(1,.046,6,48),32,plain);
 const frostShell=batch(rounded(),8,new THREE.MeshPhongMaterial({color:0x7bdeff,transparent:true,opacity:.44,depthWrite:false,flatShading:true,shininess:96}));
 function matrix(x,y,z,w,h,d,rx,ry,rz){tr.position.set(x,y,z);tr.rotation.set(rx,ry,rz,'YXZ');tr.scale.set(w,h,d);tr.updateMatrix();return tr.matrix}
 function group(x,y,z,ry=0,rx=0,rz=0,k=1){if(!stack[level+1])stack.push(new THREE.Matrix4());stack[level+1].multiplyMatrices(stack[level],matrix(x,y,z,k,k,k,rx,ry,rz));level++}
@@ -2441,7 +2571,7 @@ function jumbo(a,show){
   put(fabric,'#8c94a4',ex,ey,ez,.185,.184,.18);
   foreArm(ex,ey,ez,wx,h+wy*cos(tilt),z+wy*sin(tilt),.154)
  }
- group(0,1.29+bob,.238,0,0,lean);
+ group(0,1.29+bob,.238,0,-.21*(a.jolt||0),lean);
  put(fabric,f,0,.043,.045,.86,.773,.613);
  put(fabric,'#a8acaf',0,.055,-.31,.55,.56,.297);
  for(const side of [-1,1]){
@@ -2507,7 +2637,8 @@ function hamster(a,show){
   mouse(fur,s*.142,-.273,.205,.157,.167,.143,.24,0,-s*.12);
   for(let front of [false,true]){
    // Front toes curl over the outside of the rim, hind feet hook inside.
-   const x=s*(front?.32:.367),y=(sqrt(r*r-(x*size)**2)-gripY+(front?.065:-.065))/size;
+   const kick=!front&&!show&&(a.roll||a.boost)?.16+.085*sin(t*24+s*1.6):0;
+   const x=s*(front?.32:.367+kick*.28),y=(sqrt(r*r-(x*size)**2)-gripY+(front?.065:-.065))/size-kick;
    if(!front)bone(fur,s*.143,-.265,.199,x,y,.016,.089);
    mouse(front?fur:malt,x*.73,y,.114,.151,.082,.087,0,s*.57,s*(front?.09:.25));
    mouse(paw,x,y,-.044,.09,.086,.105);
@@ -2570,7 +2701,7 @@ const eelSkin=(()=>{
  return batch(mesh,3,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.41,side:THREE.DoubleSide}))
 })();
 function electricEel(a,show,yay,snap){
- const t=show?T:elapsed,tilt=(a.bank||0)*.16,sway=.045*sin(t*3.5);
+ const t=show?T:elapsed,tilt=(a.bank||0)*.16,sway=.045*sin(t*3.5)+.104*yay*sin(t*16);
  const blue='#1256b4',cyan='#58e4ff',lemon='#ffcf18';
  group(-.23,0,.08,0,0,-tilt*.48);
  const stretch=1+.04*(sin(t*3.5)+yay);
@@ -2647,8 +2778,8 @@ function pilot(i,a,show){
  const cast=show?0:clamp(1-(animals[i][8]-a.cool)/.74,0,1),snap=sin(PI*cast);
 
  const p=reaction(a),yay=cheerPose(p),jumping=hopArc(p),wave=yay*sin(17*p);
- const spin=i===1||i===6;
- const lookBack=i===7||i===8||i===3||i===2;
+ const spin=i===1;
+ const lookBack=i===6||i===7||i===8||i===3||i===2;
  const bodyTurn=spin?TAU*ease((p-.154)/.661):lookBack?yay*(a.finale!=null?.21:2.83):0;
  const hop=(i===2?1.13*abs(sin(2*PI*p))**.84:i===1?1.29*jumping:i===6?1.02*jumping:(a.finale!=null?.94:.66)*jumping);
  const rockBack=i===9?-.29*wave:i===7?.29*wave:i===3?.12*wave:0;
@@ -2662,13 +2793,13 @@ function pilot(i,a,show){
  const rise=i===8?.066:.103;
  group(x+1.06*sin(lean),rise+.018*sin(t*4+i)+hop+1.06*(1-cos(lean)),.12,bodyTurn,i===9?.16*wave:0,lean);
  if(i===1){
- group(-.065,1.16+.08*snap,.145,.07+.075*sin(t*2.1),.15+.04*cos(t*3),.04+.08*sin(3*t)+.22*wave-.34*snap+.72*weight);
+ group(-.065,1.16+.08*snap,.145,.07+.075*sin(t*2.1),.15+.04*cos(t*3),.04+.08*sin(3*t)+.38*wave-.34*snap+.84*(a.tailBank||0));
  put(squirrelTail,null,0,0,0,1,1,1);pop()
 
 
  }
  if(i===6){
-  group(-.08,1.12,.385,-.06,.08,.085*sin(4*t)+.72*snap+.52*weight);for(let q=0;q<32;q++){
+  group(-.08,1.12,.385,-.06,.08,.085*sin(4*t)+.72*snap+.52*weight+.48*wave);for(let q=0;q<32;q++){
    let u=q/31,phi=u*6.22-2.11,r=.79-.63*u;
    const thick=.101-.042*u;
    put(fabric,q>26?'#ffb773':fur,-.57-r*cos(phi),.71+r*sin(phi),.12*u+.054*sin(t*3+u),thick,thick,thick)
@@ -2704,10 +2835,10 @@ function pilot(i,a,show){
   foreArm(j*.4*k,1.21,-.058,px,py,pz+.02,(i===3?.148:.124)*k,fur);
   put(fabric,paw,px,py,pz,.099*k,.115*k,.108*k)
  }else{
-  const beat=sin(p*(i===3?25:18)+j*1.48);
+  const beat=sin(p*(i===3?25:i===6?23:18)+(i===6?0:j*1.48));
   const sx=.396*j*k,sy=1.19;
   const ex=sx+j*k*(.05+.38*yay),ey=sy-.092+(.38+.16*beat)*yay;
-  const wristX=ex+j*yay*(.1+.18*beat),wristY=sy-.17+yay*(i===2?.62:i===3?.64+beat*.47:.95+.23*beat);
+  const wristX=ex+j*yay*(.1+.18*beat),wristY=sy-.17+yay*(i===2?.62:i===3?.64+beat*.47:i===6?.76+.39*beat:i===9?.85+.32*j:.95+.23*beat);
   const z=-.46+.19*yay;
   foreArm(sx,sy,0,ex,ey,-.17,.146*k,fur);
   foreArm(ex,ey,-.17,wristX,wristY,z,.124*k,fur);
@@ -2775,7 +2906,7 @@ function pilot(i,a,show){
   put(fabric,'#ffe2a6',s*.17,-.199,-.364,.27,.193,.204);
   if(!yay)put(fabric,white,s*.039,-.291,-.548,.034,.059,.029)
  }
- if(i===2){let lean=(show?.03:a.v*.014)+.08*sin(t*5)+.49*wave+(a.slam?.47:0);put(fabric,fur,s*.24,.756,.11,.153,.564,.118,lean,0,-s*(s===1?.44:.12)+weight*.49);put(fabric,pink,s*.24,.736,-.003,.084,.436,.061,lean,0,-s*.17+weight*.49)}
+ if(i===2){let lean=(show?.03:a.v*.014)+.08*sin(t*5)+min(.15,(a.v||0)*.0025)*sin(t*13+s*1.2)+.49*wave+(a.slam?.47:0);put(fabric,fur,s*.24,.756,.11,.153,.564,.118,lean,0,-s*(s===1?.44:.12)+weight*.49);put(fabric,pink,s*.24,.736,-.003,.084,.436,.061,lean,0,-s*.17+weight*.49)}
  if(i===3){
    put(fabric,'#fca12e',s*.429,-.095,-.236,.126,.18,.131);
    put(fabric,'#fff9ea',s*.168,-.058,-.35,.3,.367,.211)
@@ -3214,7 +3345,13 @@ function castTrail(a){
  const p=t/1.18,k=sin(PI*p)**.58;
  const col=animals[id][9];
  for(let s of [-1,1]){
-  if(id===3||id===6||id===7){
+  if(id===0||id===2){
+   for(let j=0;j<6;j++){
+    const u=mod(j/6+t*1.6,1),r=.13*k*(1-u*.7);
+    if(id===0)put(disc,j%2?'#73ecff':white,s*(1.19+.95*u),.52+sin(PI*u)*1.24,1.46-u*5,r,r*1.4,r);
+    else put(streak,j%2?'#ff93bf':white,s*(1.25+.71*u),.21+u*1.92,1.3+u,r,r*4.3,r,.2,0,-s*.32)
+   }
+  }else if(id===3||id===6||id===7){
    halo(col,s,.65,1.98,2.13*k);
    for(let j=0;j<9;j++){
     const u=mod(j/9+t*1.72,1),v=j*2.4+T*4,w=k*(1-u)*.24;
@@ -3238,6 +3375,28 @@ function castTrail(a){
     else if(id===8){put(film,null,x,h,z,r*1.35,r*1.35,r*1.35);put(disc,cream,x-r*.55,h+r*.64,z+r*.99,r*.28,r*.25,r*.16)}
     else put(streak,j%2?'#fff34d':'#ff854e',x,h*.72,z,r*.4,.48*k,.067,T*2,j,s*.96)
    }
+  }
+ }
+}
+function signatureHit(a){
+ if(!a.sparkAt||a.flat||!validDriver(a.sparkId))return;
+ const p=(elapsed-a.sparkAt)/.55;
+ if(p<0||p>=1)return;
+ const id=a.sparkId,c=animals[id][9],k=1-p,r=1.15+1.9*(1-k*k);
+ for(let i=0;i<8;i++){
+  const t=i*TAU/8+p*(id===9?4:.69),x=r*cos(t),z=1.23*r*sin(t),y=lift(a)+.85+sin(p*PI)*(1.3+i%3*.58);
+  const w=(.21+i%2*.08)*k;
+  switch(id){
+   case 0:put(disc,i%2?white:'#2eeaff',x,y,z,w,w*1.7,w,0,-t,t);break;
+   case 1:put(i%2?gem:embers,i%2?'#ffce32':'#ea6721',x,y,z,w,w*1.42,w,0,t,p*9);break;
+   case 2:for(const s of [-1,1])put(disc,s<0?'#fff4f9':'#ff97c2',x+s*w*.53,y,z,w*.44,w*1.6,w*.42,0,0,-s*.24);break;
+   case 3:put(embers,i%2?white:'#65faff',x,y,z,w*.64,w*2.44,w,.35,-t,t);break;
+   case 4:for(const s of [-1,1])put(streak,s<0?'#ffef52':'#57faff',x,y+w*s,z,w*.44,w*2.8,w*.4,0,0,s*.71);break;
+   case 5:put(tracer,i%2?'#e095ff':white,x,y,z,w*1.31,w*1.31,4,0,t,0);break;
+   case 6:for(let j=-1;j<=1;j++)put(embers,'#ffe43d',x+w*j*.79,y+abs(j)*w*.41,z,w,w*.49,w*.4,0,0,j*.63);break;
+   case 7:put(tip,i%2?c:'#ffcc72',x,y,z,w*.58,w*3,w*.58,0,-t,-1.06);break;
+   case 8:put(tracer,i%2?'#93ffff':'#ff9cde',x,y,z,w*1.43,w*1.43,3);put(disc,white,x-w*.74,y+w*.69,z,w*.32,w*.32,w*.32);break;
+   case 9:put(tracer,i%2?'#ffd35a':white,x,y,z,w*1.73,w*.94,5,.31,0,t);break
   }
  }
 }
@@ -3344,6 +3503,8 @@ function cornerPose(a){
   roll+=rate*h
  }
  a.bank=clamp(roll,-1.13,1.13);a.bankRate=rate;
+ a.tailBank=mix(a.tailBank||0,a.bank,1-Math.exp(-6*dt));
+ a.jolt=max((a.jolt||0)*Math.exp(-7*dt),clamp(((a.poseV??a.v)-a.v)/15,0,1));a.poseV=a.v;
  a.load=grounded?a.bank*(a.id===0?.106:a.id===5?.072:.092):0;
  a.heave=grounded&&a.land>0?-.084*sin(PI*a.land/.35):0;
 }
@@ -3645,6 +3806,11 @@ function racerPoint(z,l,y,a){
  const g=splitAt(z);
  if(!g||a.flight)return loc(z,l,y);
  let [x,h,w]=deck(z,g,a.low);
+ if(a.launchEnd&&a.low===g){
+  const t=ease((z-a.launchAt)/(a.launchEnd-a.launchAt));
+  const [tx,th,tw]=deck(z,g,false);
+  x=mix(x,tx,t);h=mix(h,th,t);w=mix(w,tw,t)
+ }
  if(a.transfer&&a.low===g){
   const [tx,th,tw]=deck(z,g,false),p=ease(a.transfer/.65);
   x=mix(x,tx,p);h=mix(h,th,p)+sin(PI*p)*5;w=mix(w,tw,p)
@@ -3888,7 +4054,7 @@ function candyPort(d){
     group(...loc(z,sx,sy),-routeAngle(z,low));
     box('#704486',0,-1.08,0,w*2,1.96,1.38);
     for(const j of [-1,1])ell(low?'#39ffff':'#ffbd12',w*j,.79,0,.49,.59,.49);
-    if(low&&z>fork.end+45&&z<fork.merge-40)put(icing,n%2?'#81fbea':'#fcfcff',0,-1.7,0,11.1,11.1,2);
+    if(low&&z>fork.end+45&&z<fork.merge-40)put(icing,n%2?'#81fbea':'#fcfcff',0,-2,0,11.1,11.1,2,PI/2);
     pop()
    }
   }else if(!gapAt(z)){
@@ -4176,6 +4342,17 @@ function electricArc(p,q,phase,size){
 }
 function renderPower(o){
  const anchor=(z,x,y=0)=>routeAnchor(z,x,y,o);
+ if(o.type==='slick'){
+  const k=min(1,o.life*4,o.age*3+.1);
+  anchor(o.z,o.x*6.55,.07);
+  put(disc,o.age<.35?'#248ffc':'#77d8fa',0,0,0,2.01*k,.028,5.1*k);
+  put(signalRing,'#d8ffff',0,.042,0,2*k,5*k,1.9,PI/2);
+  for(let n=0;n<6;n++){
+   group(0,.052,0,n*PI/3);lit(white,0,0,.67*k,.08,.03,1.37*k);
+   for(let s of [-1,1])lit(white,s*.19*k,.01,.81*k,.06,.03,.54*k,0,s*.81);pop()
+  }
+  pop();return
+ }
  if(o.type==='ice'||o.type==='burst'&&o.time===1){
   anchor(o.z,o.x*6.55,.1);
   if(o.type==='ice'){
@@ -4270,7 +4447,8 @@ function renderPower(o){
 
  const q=max(0,1-o.age/.28);
  anchor(o.z,o.x*6.55);shadow(0,0,1.01,.81);
- group(0,1.45*sin(q*PI),0,o.age*.68,q*TAU);
+ group(0,1.45*sin(q*PI),0,o.speed<0?PI:o.age*.68,q*TAU);
+ if(o.hit)put(signalRing,'#72faff',0,.86,0,1.2,1.2,3);
  if(o.type==='banana'){
 
 
@@ -4571,7 +4749,32 @@ function candyGate(o){
  }
  for(let j=0;j<3;j++)for(const s of [-1,1])lit(locked?'#35ffac':'#5beaff',x+s*.78,.106,1.3+j*2.65,1.94,.067,.44,0,-s*.55)
 }
+function drawSwitchJump(o){
+ if(me.low!==o.g||me.transfer||me.launchEnd||o.z<me.d-4)return;
+ const candy=course===4,lock=o.got&lockedRock,light=lock?'#80ffac':'#ffcf60';
+ const w=(deck(o.z,o.g,true)[2]-2.3)*(candy?.36:.32);
+ routeAnchor(o.z,6.55*o.x,.08,{low:o.g});
+ for(const s of [-1,1]){
+  const x=s*(w+.12);
+  lit(light,x,.11,1.48,.13,.14,5.64);
+  if(candy)put(icing,s===1?'#ff71ae':'#76f5ff',x,.83,-.5,.74,.74,.74);
+  else{box('#132768',x,.81,-.5,.32,1.62,.34);lit(light,x,1.52,-.48,.39,.48,.4)}
+ }
+ for(let j=0;j<6;j++){
+  const y=(6-j)*.097;
+  box(candy?j%2?'#ff72c0':'#f595ce':'#123b77',0,y/2,-1+j*.91,w*2,y,.93);
+  if(j%2===0)for(const s of [-1,1])lit(j===floor(elapsed*5)%3*2?light:white,s*w*.38,y+.04,-1+j*.91,w*.88,.065,.32,0,-s*.4)
+ }
+ pop();
+ // A short ribbon of stars depicts the real trajectory to the upper deck.
+ for(let n=1;n<=8;n++){
+  const p=n/9,z=o.z+p*o.span,r=.19+.115*cos(n-elapsed*9);
+  const point=racerPoint(z,o.x*6.55,(candy?13:8)*sin(PI*p)+.9,{low:o.g,launchAt:o.z,launchEnd:o.z+o.span});
+  put(gem,n%2?light:white,...point,r,r,r,0,elapsed*2)
+ }
+}
 function obstacle(o){
+ if(o.type==='switchJump'){drawSwitchJump(o);return}
  if(course===4&&o.z<me.d-1)return;
  if((o.type==='chests'||o.type==='jaw')&&o.z<me.d)return;
  if(o.type==='chests'){anchor(o.z);chestRow(o);pop();return}
@@ -4607,9 +4810,13 @@ function obstacle(o){
   cyl('#e33321',0,0,1.964,.76,.15,PI/2);
   for(let j of [-1,1])lit('#fff4c8',0,0,2.052,.214,1.20,.04,0,0,j*.785);
   pop();pop()
- }else if(o.type==='hoop'){
+ }else if(o.type==='hoop'||o.type==='windRing'){
   group(0,o.alt+1.51,0);
-  const hot=o.got&(1<<me.slot),tint=hot?'#487189':'#b4ff44';
+  const hot=o.got&(1<<me.slot),tint=hot?'#487189':o.swing&&!(o.got&lockedRock)?'#ffae43':'#b4ff44';
+  if(o.swing)for(const s of [-1,1]){
+   const r=o.got&lockedRock?3.77:4.14+.19*sin(t*8);
+   for(const j of [-1,1])lit(tint,s*r,j*.29,.21,.83,.18,.13,0,0,s*j*.78)
+  }
   put(ring,'#0c2a47',0,0,0,3.08,3.08,2.1);
   put(signalRing,tint,0,0,.29,2.94,2.94,3.2);
   put(signalRing,'#51efff',0,0,.2,3.55,3.55,1.8);
@@ -4902,10 +5109,10 @@ function render3(){
  const watching=cars.find(b=>b!==me&&b.orb&&b.d>me.d-2&&b.d<me.d+34&&sameDeck(b,me));
  const up=watching?floatHeight(watching.orb)*ease((watching.d-me.d+2)/6)*ease((34-watching.d+me.d)/8):0;
  let d=me.d,boost=me.boost>0||me.ball>0||me.turbo>0,dist=(port?10:8.66)+(me.id===0?.68:0)+floatHeight(me.orb)*.55+gridCam*8+sweepCam*3.4+up*.58;
- let a=me.flight?heading(d):routeAngle(d,me.low),lat=me.x*(port?6:5.11),[x,ground,z]=racerPoint(d,lat,0,me);
+ let a=me.flight?heading(d):me.launchEnd?mix(routeAngle(d,me.low),routeAngle(d,null),ease(1-me.air)):routeAngle(d,me.low),lat=me.x*(port?6:5.11),[x,ground,z]=racerPoint(d,lat,0,me);
  let shake=flash>0?.084*sin(T*108):0;
- cam.position.set(x-dist*sin(a)+shake,ground+3.32+clearance*1.76+gridCam*6.5+up*.65+sweepCam*8.2+(me.fall?me.fall*1.4:0)+(me.id===0?.74:0)+lift(me)*(me.orb?.93:me.flight?1.21:.49)+.14*sin(me.land*18),z+dist*cos(a));
- let look=racerPoint(d+12,lat*.82,1.24+(me.id===0?.47:0)+lift(me)*(me.orb?.75:me.flight?1.09:.53),me);
+ cam.position.set(x-dist*sin(a)+shake,ground+3.32+clearance*1.76+gridCam*6.5+up*.65+sweepCam*8.2+(me.fall?me.fall*1.4:0)+(me.id===0?.74:0)+lift(me)*(me.orb?.93:me.launchEnd?1.1:me.flight?1.21:.49)+.14*sin(me.land*18),z+dist*cos(a));
+ let look=racerPoint(d+12,lat*.82,1.24+(me.id===0?.47:0)+lift(me)*(me.orb?.75:me.launchEnd?.9:me.flight?1.09:.53),me);
  look[1]+=-gridCam*6.4+up*.67-sweepCam*7.4;
  if(course===4){
   if(me.flight)look[1]-=(me.flight.arch!=null&&me.air>.51?4.1*ease((.735-me.air)/.225):4.1)*sin(PI*me.air);
@@ -4919,6 +5126,15 @@ function render3(){
     cam.position.y+=1.34;look[1]-=.51
    }
   }
+ }
+ if(me.launchEnd){
+  // Track the moving car through the full arc, then blend back to the road.
+  const k=sin(me.air*PI),back=dist+2.2,[cx,cy,cz]=racerPoint(d,me.x*6.55,lift(me),me);
+  cam.position.x=mix(cam.position.x,cx-back*sin(a),k);
+  cam.position.z=mix(cam.position.z,cz+back*cos(a),k);
+  cam.position.y=mix(cam.position.y,cy+5.55,k);
+  look[0]=mix(look[0],cx+12*sin(a),k);look[1]=mix(look[1],cy-4.4,k);
+  look[2]=mix(look[2],cz-12*cos(a),k)
  }
  if(course===2&&me.flight)look[1]-=2.6*sin(PI*me.air);
  if(me.fall)look[1]-=2.6*sin(PI*me.fall);
@@ -4974,6 +5190,8 @@ function render3(){
     const squash=a.flat>0?.15:1+.26*sin(PI*a.rebound/.31);
     stack[level].scale(compression.set(1+(1-squash)*.21,squash,1+(1-squash)*.08))
   }
+  signatureHit(a);
+  if(landingLit(a))put(signalRing,'#62fff2',0,.11,0,2.35,2.35,5,PI/2);
   auto3(a);if(a.chain>0){group(0,lift(a),0,a.vx*.115+.065*(a.rack||0));drawChain(a);pop()};
   if(a.flat)for(let i=0;i<5;i++){let p=T*5+i*TAU/5;group(1.54*cos(p),7.4+1.23*sin(p*2),1.51*sin(p));stack[level].scale(compression.set(1,6,1));put(gem,sun,0,0,0,.28,.28,.24,0,p);pop()}
  if(a.shock>0||a.zap>0){
@@ -5145,7 +5363,7 @@ function hud(){
  const breeze=me.flight||nextGap;
  if(breeze&&breeze.wind&&scene==='race'){
   const s=Math.sign(breeze.wind);
-  at(port?R-98*u:m,Y+(port?166:124)*u,u);rect(-58,-13,116,26,'#0b243ae0',7);
+  at(R-98*u,Y+(port?166:124)*u,u);rect(-58,-13,116,26,'#0b243ae0',7);
   label('侧风',-s*23,0,14,'#aeecff');
   for(let j=0;j<3;j++){const x=s*(8+j*11);c.globalAlpha=.68+.32*sin(T*9-j*1.6);line(x-3*s,-5,x+2*s,0,'#8eeeff',2.6);line(x+2*s,0,x-3*s,5,'#8eeeff',2.6)}
   end()
@@ -5167,6 +5385,11 @@ function hud(){
  const nextHoop=course===3&&items.find(o=>o.type==='hoop'&&o.z>me.d&&o.z<me.d+57);
  const orbitTip=nextHoop?(abs(nextHoop.x-me.x)<.32?'对准光环 · 保持位置':nextHoop.x<me.x?'◀  左侧穿环':'右侧穿环  ▶'):me.flight?.orbit?'失重滑行 · 松手停横移':course===3&&loops.some(([s])=>me.d>s-40&&me.d<s)?'竖环入口 · 自动吸附':course===3&&rolls.some(([s])=>me.d>s-37&&me.d<s)?'即将翻滚 · 方向不变':'';
  let msg=duel&&me.finish?'已冲线 · 等待对手':me.stun?'摆锤击晕  '+me.stun.toFixed(1)+'s':me.shove?'被铁链击退！':me.chain?(me.chain>chainTime-chainExtend?'甩出铁链！':me.chain<chainExtend?'收链！':'铁链横扫  '+(me.chain>chainTime/2?'1':'2')+' / 2'):me.orb?(me.orb>.49?'气球悬停  '+me.orb.toFixed(1)+'s':'气球破了 · 落地！'):me.flip?'松果炸弹 · 腾空翻转！':me.flat>0?'压扁了！昏迷 '+(Math.ceil(me.flat*10)/10).toFixed(1)+'s':me.knock>0?(me.peak>3?'被刺球撞飞！':'被兔子震飞了！'):me.spin?'香蕉皮 · 晕头转向！':me.ice?'原地冰冻  '+me.ice.toFixed(1)+'s':me.shock>0?(course===4?'糖浆减速  ':'触电减速  ')+me.shock.toFixed(1)+'s':me.zap?'闪电减速  '+me.zap.toFixed(1)+'s':course===4&&fireTip()?fireTip():splitHint?splitHint:orbitTip?orbitTip:me.flight?(abs(me.x-me.flight.lane)<.29?(me.flight.wind?'已对准 · 注意侧风':'对准落点 · 保持！'):me.flight.lane<me.x?'◀  向左对准绿色落点':'向右对准绿色落点  ▶'):nextGap?'跳台  '+Math.ceil(nextGap.z-me.d)+' m · 自动起跳':me.ball?(me.ricochet?'护栏反弹！':'刺球冲锋  '+me.ball.toFixed(1)+'s'):warning?(warning.type==='hammer'?hammerHint(warning):warning.type==='roller'?(warning.x>0?'◀  带电滚筒 · 往左绕':'带电滚筒 · 往右绕  ▶'):warning.type==='wall'?(warning.pass<0?'◀  从左侧绕过轮胎墙':'从右侧绕过轮胎墙  ▶'):warning.type==='drone'?'无人机巡飞 · 注意换道':warning.type==='cargo'?cargoHint(warning,me):'小心横滚草球！'):ttl>0?toast:me.roll?'飞轮 · 1.5倍提速！':me.boost>0?'冲刺中！':draft>.66?'尾流加速':abs(me.x)>.887?'回到赛道！':'';
+ if(!disabled(me)&&!me.finish&&!me.orb)msg=stationTip()||msg;
+ if(me.caught===1)msg='已抓准 · 等待落地';
+ else if(landingLit(me))msg='现在点加速！';
+ else if(me.caught===2&&elapsed<me.touchdown+.83)msg='漂亮落地！免费加速';
+ else if(me.skid)msg='冰面打滑 · 提前转向';
  if(msg){at(port?R-98*u:m,Y+(port?129:course===4?74:84)*u,u*(port?.76:course===4?.92:1));rect(-116,-19,232,38,'#091429e0',8);label(msg,0,1,17,me.ice?'#8deeff':me.spin?sun:acid);end()}
 
 
