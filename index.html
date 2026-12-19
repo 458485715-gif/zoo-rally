@@ -2932,7 +2932,7 @@ function orbitScenery(d){
 }
 function scenery3(){
  let d=me.d;
- const from=floor(d)+12,far=course===3?min(spans.length-1,from+416):from+207;laneG.setDrawRange(laneStart[from],laneStart[far]-laneStart[from]);roadGeom.setDrawRange(spans[from],spans[far]-spans[from]);
+ const from=floor(d)+12,far=min(spans.length-1,from+(course===3?416:duel?rivalRange+55:207));laneG.setDrawRange(laneStart[from],laneStart[far]-laneStart[from]);roadGeom.setDrawRange(spans[from],spans[far]-spans[from]);
  if(course===4)lavaWorld(d);else if(course===3)orbitScenery(d);else if(course)skyScenery(d);else{
  for(let i=floor(d/10)-2;i<=floor(d/10)+17;i++){
  let z=i*10;
@@ -3239,6 +3239,7 @@ function render3(){
  if(glCanvas.width!==w||glCanvas.height!==h){gl.setSize(w,h,false);backCanvas.width=canvas.width;backCanvas.height=canvas.height;bc.setTransform(D,0,0,D,0,0);bc.lineCap=bc.lineJoin='round'}
  cam.up.set(0,1,0);skyMode.value=course;cosmos.visible=course===3;skyShell.visible=!cosmos.visible;
  magma.visible=course===4&&!garage;world.fog.color.set(course===4?0xee705d:course===3?0x392d81:course===2?0xffb49b:course?0xb8e2ff:0xb4bfcc);world.fog.density=course===4?.0071:course===3?.0047:course?.008:.0095;
+ if(duel&&!garage)world.fog.density=.0044;
  fillLight.intensity=course===3?1.72:course?1.26:.79;keyLight.color.set(course===4?0xffbd89:course===2?0xffd4b4:course?0xfff4e2:0xffdfb1);deckMat.color.set(course===4?0xa499ab:course===3?0x897fbf:course===2?0xb3a5c9:course?0xa8c9ed:0xc6cbd4);
  water.visible=!course;deckMat.emissive.setHex(course===3?0x272343:0x000000);
   sunRig(garage);apron.visible=garage;lanes.visible=road.visible=!garage;for(let b of pool)b.count=0;
@@ -3296,7 +3297,7 @@ function render3(){
  for(let o of effects)if((o.z>d-9&&o.z<d+175||o.type==='wave'&&o.owner===me))renderPower(o);
  for(let a of cars){
  if(a===me&&cockpit){if(a.chain){routeAnchor(a.d,a.x*6.55,lift(a),a);drawChain(a);pop()}continue}
- if(a.d<d-(me.chain||a.chain?12:3.6)||a.d>d+120||a.finish&&a!==me)continue;
+ if(a.d<d-(me.chain||a.chain?12:3.6)||a.d>d+(duel?rivalRange:120)||a.finish&&a!==me)continue;
  routeAnchor(a.d,a.x*6.55,.021,a,-a.vx*.111+(a.spin?TAU*2*(1-a.spin/dizzyTime):0)+(a.ice?.29*sin(9*a.ice):0));
   if(a.flat>0||a.rebound>0){
     const squash=a.flat>0?.15:1+.26*sin(PI*a.rebound/.31);
@@ -3325,6 +3326,42 @@ function render3(){
  gl.render(world,cam)
 }
 
+// Project the rival from the same deck, airborne height and bank as the car.
+// This HUD pass follows the camera after rendering, even when scenery hides the car.
+const rivalRange=300, rivalView=new THREE.Vector3();
+function drawRivalBeacon(other,u){
+ const gap=other.d-me.d;
+ if(scene!=='race'||me.finish||other.finish||gap<4||duel.left)return;
+ const point=racerPoint(other.d,other.x*6.55,lift(other)+(other.id===4?4:3.65),other);
+ rivalView.set(...point).applyMatrix4(cam.matrixWorldInverse);
+ // A loop can put a car ahead on the route behind the camera in 3D.
+ const behind=rivalView.z>=-.12;
+ if(!behind)rivalView.applyMatrix4(cam.projectionMatrix);
+ const px=behind?(X+R)/2:(rivalView.x+1)*W/2;
+ const py=behind?Y:(1-rivalView.y)*H/2;
+ const k=max(.89,u),wide=gap>=28,half=wide?42:15;
+ const left=X+(half+13)*k,right=R-(half+13)*k;
+ const x=clamp(px,left,right),edge=px<left?-1:px>right?1:0;
+ const top=Y+max((port?183:134)*u,103*k);
+ const bottom=Y+(B-Y)*(port?.63:x<X+128*k?.46:.55);
+ // Keep the badge on one side of the rival through small camera movements.
+ const below=other.badgeBelow=py<top+(other.badgeBelow?24:12)*k;
+ const y=clamp(py+(below?30:-26)*k,top,bottom);
+ const accent='#ff8974';
+ at(x,y,k);
+ c.globalAlpha=clamp((gap-4)/4,0,1);
+ const angle=edge?edge*(-PI/2):below?PI:0;
+ at(0,0,1,angle);
+ const r=edge?half:14;
+ poly([-7,r-1,0,r+9,7,r-1],accent,'#101b30',2);
+ end();
+ rect(-half,-14,half*2,28,'#0b162bed',14,accent,1.7);
+ const cx=wide?13-half:0;
+ oval(cx,0,11.6,11.6,animals[other.id][3]);
+ at(cx,0,.31);drawPortraitHead(other.id);end();
+ if(wide)label(round(gap)+' m',12,.5,gap>=999.5?13:15,white);
+ end()
+}
 function hud(){
  rimShade(false);
  const u=port?min((R-X)/400,(B-Y)/580):min((R-X)/980,(B-Y)/520),m=(X+R)/2;
@@ -3334,9 +3371,17 @@ function hud(){
  end();
  let len=port?145:314;
  at(m,Y+29*u,u);rect(-len/2,-2,len,4,'#111e2ba6',2);rect(-len/2,-2,max(4,len*me.d/lengthM),4,acid,2);rect(-1,-4,2,8,white,1);
- if(duel){const other=cars.find(a=>a!==me);oval(-len/2+len*other.d/lengthM,-6,4,4,'#ff8879');label('VS  '+animals[other.id][0],0,41,13,'#ffe8ce','center',2,ink)}
+ if(duel){
+  const other=cars.find(a=>a!==me),delta=round(me.d-other.d);
+  oval(-len/2+len*other.d/lengthM,-6,4,4,'#ff8974');
+  const status=other.finish?'好友已冲线':me.finish?'你已冲线':scene==='count'||other.d-me.d>=28?'VS  '+animals[other.id][0]:
+    delta===0?'并驾齐驱':(delta>0?'领先 ':'落后 ')+abs(delta)+' m';
+  const inline=scene!=='count'&&!port;
+  label(status,inline?55:0,inline||scene==='count'?21:42,16,delta>0?acid:'#fff1de','center',3,ink)
+ }
  oval(-len/2+len*me.d/lengthM,0,4,4,acid);check(len/2,-6,17,12,4,3);
- if(scene!=='count')label(Math.ceil(max(0,lengthM-me.d))+' m',0,21,15,white,'center',2,'#1b212953',true);end();
+ if(scene!=='count')label(Math.ceil(max(0,lengthM-me.d))+' m',duel&&!port?-55:0,21,15,white,'center',2,'#1b212953',true);end();
+ if(duel)drawRivalBeacon(cars.find(a=>a!==me),u);
  icon('pause',R-37*u,Y+39*u,u,pause,'暂停比赛');
  lensButton(R-114*u,Y+39*u,u);
  if(scene==='race'||scene==='count'){
@@ -3358,7 +3403,7 @@ function hud(){
  const breeze=me.flight||nextGap;
  if(breeze&&breeze.wind&&scene==='race'){
   const s=Math.sign(breeze.wind);
-  at(m,Y+124*u,u);rect(-58,-13,116,26,'#0b243ae0',7);
+  at(m,Y+(duel&&port?143:124)*u,u);rect(-58,-13,116,26,'#0b243ae0',7);
   label('侧风',-s*23,0,14,'#aeecff');
   for(let j=0;j<3;j++){const x=s*(8+j*11);c.globalAlpha=.68+.32*sin(T*9-j*1.6);line(x-3*s,-5,x+2*s,0,'#8eeeff',2.6);line(x+2*s,0,x-3*s,5,'#8eeeff',2.6)}
   end()
@@ -3372,7 +3417,7 @@ function hud(){
  const nextHoop=course===3&&items.find(o=>o.type==='hoop'&&o.z>me.d&&o.z<me.d+57);
  const orbitTip=nextHoop?(abs(nextHoop.x-me.x)<.32?'对准光环 · 保持位置':nextHoop.x<me.x?'◀  左侧穿环':'右侧穿环  ▶'):me.flight?.orbit?'失重滑行 · 松手停横移':course===3&&loops.some(([s])=>me.d>s-40&&me.d<s)?'竖环入口 · 自动吸附':course===3&&rolls.some(([s])=>me.d>s-37&&me.d<s)?'即将翻滚 · 方向不变':'';
  let msg=duel&&me.finish?'已冲线 · 等待好友':me.stun?'摆锤击晕  '+me.stun.toFixed(1)+'s':me.shove?'被铁链击退！':me.chain?'铁链横扫  '+(me.chain>chainTime/2?'1':'2')+' / 2':me.orb?(me.orb>.49?'气球悬停  '+me.orb.toFixed(1)+'s':'气球破了 · 落地！'):me.flip?'松果炸弹 · 腾空翻转！':me.flat>0?'压扁了！昏迷 '+(Math.ceil(me.flat*10)/10).toFixed(1)+'s':me.knock>0?(me.air?'被兔子震飞了！':'椰子砸晕了！'):me.spin?'香蕉皮 · 晕头转向！':me.ice?'打滑失控  '+me.ice.toFixed(1)+'s':me.shock>0?'触电减速  '+me.shock.toFixed(1)+'s':me.drag>0?'地刺阻力  '+me.drag.toFixed(1)+'s':course===4&&fireTip()?fireTip():splitHint?splitHint:orbitTip?orbitTip:me.flight?(abs(me.x-me.flight.lane)<.29?(me.flight.wind?'已对准 · 注意侧风':'对准落点 · 保持！'):me.flight.lane<me.x?'◀  向左对准绿色落点':'向右对准绿色落点  ▶'):nextGap?'跳台  '+Math.ceil(nextGap.z-me.d)+' m · 自动起跳':hazard?'椰子来袭 · 快换道！':warning?(warning.type==='hammer'?hammerHint(warning):warning.type==='roller'?(warning.x>0?'◀  带电滚筒 · 往左绕':'带电滚筒 · 往右绕  ▶'):warning.type==='wall'?(warning.pass<0?'◀  从左侧绕过轮胎墙':'从右侧绕过轮胎墙  ▶'):warning.type==='drone'?'无人机巡飞 · 注意换道':warning.type==='cargo'?cargoHint(warning,me):'小心横滚草球！'):ttl>0?toast:me.roll?'飞轮 · 1.5倍提速！':me.boost>0?'冲刺中！':draft>.66?'尾流加速':abs(me.x)>.887?'回到赛道！':'';
- if(msg){at(m,Y+(port?89:84)*u,u);rect(-116,-19,232,38,'#091429e0',8);label(msg,0,1,17,me.ice?'#8deeff':me.spin?sun:acid);end()}
+ if(msg){at(m,Y+(port?(duel?102:89):84)*u,u);rect(-116,-19,232,38,'#091429e0',8);label(msg,0,1,17,me.ice?'#8deeff':me.spin?sun:acid);end()}
 
 
 
