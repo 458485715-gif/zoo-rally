@@ -4731,8 +4731,8 @@ function finishLayout(){
  return {stacked,scale,side,field,px:min(field/6.45,(stacked?w*.46:(w*.5-scale*183))/5.32),cy:Y+field*.54}
 }
 function finalists(){
- const sorted=order(),i=sorted.indexOf(me);
- return [me,sorted[i>0?i-1:1]]
+ const sorted=order();
+ return [me,sorted[0]===me?sorted[1]:sorted[0]]
 }
 function victoryStage(){
  const {px,side,cy}=finishLayout(),mid=(X+R)/2;
