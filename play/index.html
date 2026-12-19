@@ -2314,7 +2314,7 @@ const cheerPose=p=>ease(p/.24)*ease((1-p)/.25);
 const hopArc=p=>{let t=clamp((p-.095)/.78,0,1);return 4*t*(1-t)};
 function jumbo(a,show){
  const p=reaction(a),yay=cheerPose(p);
- const t=show?T:elapsed,f='#878f9c',bob=.018*sin(t*3.6)+(show?0:.026*lift(a));
+ const t=show?T:elapsed,f='#878f9c',bob=.018*sin(t*3.6)+(show?0:.026*min(lift(a),2));
  const turn=show?.22*sin(t*2):-.67*(a.rack||0),lean=show?turn*.12:-.208*(a.bank||0);
  const R=.338,tilt=.42,h=1.435,z=-.595;
  cyl('#303b53',0,1.222,-.622,.061,.442,.115);
@@ -2340,6 +2340,13 @@ function jumbo(a,show){
  group(0,1.29+bob,.238,0,0,lean);
  put(fabric,f,0,.043,.045,.86,.773,.613);
  put(fabric,'#a8acaf',0,.055,-.31,.55,.56,.297);
+ for(const side of [-1,1]){
+  const x=side*.478;
+  limb(f,x,-.274,-.204,.281,.297,.354,-.32);
+  bone(f,x,-.216,-.24,x,-.508,-.582,.201);
+  limb('#939ba6',x,-.519,-.621,.217,.18,.218,.19);
+  for(let j=-1;j<=1;j++)limb('#fff0d3',x+j*.106,-.549,-.809+.027*abs(j),.05,.064,.044)
+ }
  put(fabric,'#ef3a33',0,.548,.023,.782,.142,.664);
  put(fabric,'#fe413b',.38,.564,.58,.126,.126,.14);
  for(let j of [-1,1]){group(.38,.56,.58,j*.22-.49*(a.bank||0),-.11+sin(t*7+j)*.084);rub('#ff4a3e',0,0,.413,.185,.061,.9);box(cream,0,0,.77,.186,.063,.062);pop()}
@@ -2393,9 +2400,11 @@ function hamster(a,show){
  mouse(malt,0,-.151,.35+breath,.09,.224,.058);
  mouse(milk,0,-.421,.21,.082,.072,.077);
  for(let s of [-1,1]){
+  mouse(fur,s*.142,-.273,.205,.157,.167,.143,.24,0,-s*.12);
   for(let front of [false,true]){
    // Front toes curl over the outside of the rim, hind feet hook inside.
    const x=s*(front?.32:.367),y=(sqrt(r*r-(x*size)**2)-gripY+(front?.065:-.065))/size;
+   if(!front)bone(fur,s*.143,-.265,.199,x,y,.016,.089);
    mouse(front?fur:malt,x*.73,y,.114,.151,.082,.087,0,s*.57,s*(front?.09:.25));
    mouse(paw,x,y,-.044,.09,.086,.105);
    for(let k=-1;k<=1;k++)ell('#ffd1b5',x+k*.041,y+(front?.038:-.038),-.102,.023,.04,.051);
@@ -2446,7 +2455,7 @@ const squirrelTail=(()=>{
  return batch(mesh,3,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.86,side:THREE.DoubleSide}))
 })();
 const eelSkin=(()=>{
- const path=new THREE.CatmullRomCurve3([[.02,1.94,.28],[.24,1.58,.30],[.21,1.14,.36],[.44,.98,.29],[.67,1.2,.22],[.68,1.55,.17],[.86,1.75,.11],[1.06,1.81,.016]].map(v=>new THREE.Vector3(...v)));
+ const path=new THREE.CatmullRomCurve3([[.02,1.94,.28],[.24,1.58,.30],[.21,1.14,.36],[.43,.862,.29],[.71,1.13,.234],[.8,1.52,.176],[1.04,1.77,.114],[1.28,1.82,.056],[1.46,1.72,.012]].map(v=>new THREE.Vector3(...v)));
  const colors=[],mesh=gridSurface(52,22,(u,v)=>{
   const p=path.getPoint(u),t=path.getTangent(u),b=v*TAU,r=p.z/Math.hypot(t.x,t.y);
   const col=new THREE.Color(u>.89||u>.55&&Math.cos(b*2+u*57)>.75?'#ffdd30':cos(b)<-.45?'#ffedb2':cos(b)<-.12?'#68eaff':'#1154bd');
@@ -2460,7 +2469,11 @@ function electricEel(a,show,yay,snap){
  const t=show?T:elapsed,tilt=(a.bank||0)*.16,sway=.045*sin(t*3.5);
  const blue='#1256b4',cyan='#58e4ff',lemon='#ffcf18';
  group(-.23,0,.08,0,0,-tilt*.48);
- put(eelSkin,null,0,0,0,1,1+.04*(sin(t*3.5)+yay),1,0,sway*2);
+ const stretch=1+.04*(sin(t*3.5)+yay);
+ group(0,0,0,sway*2);
+ put(eelSkin,null,0,0,0,1,stretch,1);
+ for(const j of [-1,1])limb(j>0?lemon:cyan,0,(1.736+j*.071)*stretch,1.39,.047,.082,.17,-j*.53);
+ pop();
  for(const j of [-1,1]){
   const grip=-.62*(a.rack||0),h=1.18+j*.205*sin(grip);
   pod(blue,j*.225,h+.07,-.155,.12,.115,.36,.24,0,-j*.31);
@@ -2486,6 +2499,46 @@ function electricEel(a,show,yay,snap){
  lit(lemon,0,.19,.48,.294,.106,.066,-.42);lit(lemon,0,.19,-.48,.294,.106,.066,.42);
  pop();pop()
 }
+// The haunches, knees and feet share the driver's pivot, including spins and landings.
+function seatedLegs(i,k,fur,p,hop){
+ const bird=i===3,hare=i===2,hoof=i===8||i===9,monkey=i===6;
+ const sole=bird?'#ff961c':hoof?(i===9?'#362234':'#6a443d'):monkey?'#ecaa79':i===7?'#f5b485':hare?'#fff6e9':'#ffaf68';
+ const belly=i===1?'#ffd9a1':monkey?'#f5bd80':i===7?'#f5b485':null;
+ const liftOff=ease(clamp(hop/.79,0,1)),r=bird?.43:hoof?.372:.414;
+ const hip=.816,spread=(bird?.253:hoof?.258:.236)*k;
+ limb(fur,0,hip,-.006,r*k,.286*k,.376*k);
+ if(belly)limb(belly,0,1.045,-.285*k,.328*k,.432*k,.233*k);
+ if(hare)limb('#fffdf8',0,.844,.38,.17,.188,.177);
+ if(i===8)limb('#f9d7ac',0,.88,.347,.125,.16,.116,.32);
+ if(i===7)for(const side of [-1,1])limb('#5b2c23',side*.15,.96,.24,.197,.265,.164,.48);
+ for(const side of [-1,1]){
+  const kick=liftOff*(.5+.5*side*sin(2*TAU*p+.5));
+  const kneeX=side*(spread+.047+.085*liftOff),kneeY=.85-.335*liftOff+.163*kick;
+  const kneeZ=-.365+.237*liftOff-.22*kick;
+  const footX=kneeX+side*.026,footY=.598-.334*liftOff+.177*kick,footZ=-.558+.56*liftOff-.43*kick;
+  const thigh=(hare?.209:bird?.163:hoof?.155:.177)*k;
+  bone(fur,side*spread,hip,.028,kneeX,kneeY,kneeZ,thigh);
+  limb(fur,kneeX,kneeY,kneeZ,thigh,thigh*.99,thigh);
+  bone(bird?'#f6a024':fur,kneeX,kneeY,kneeZ,footX,footY,footZ,thigh*(bird?.51:hoof?.69:.74));
+  group(footX,footY,footZ,-side*(.11+liftOff*.12),.36*(1-liftOff)-.27*liftOff+.56*kick,side*.043,k);
+  if(hoof){
+   limb(fur,0,.075,.012,.126,.146,.126);
+   for(const j of [-1,1])limb(sole,j*.068,-.037,-.053,.079,.121,.181,.08,0,-j*.07)
+  }else if(bird){
+   limb(sole,0,0,-.065,.157,.076,.17);
+   for(let j=-1;j<=1;j++)limb('#ffac20',j*.106,-.01,-.178+.026*abs(j),.082,.062,.171,-.04,-j*.29)
+  }else{
+   const h=hare?.119:.102,len=hare?.247:monkey?.179:.17;
+   limb(sole,0,0,-.058,.138,h,len,.08);
+   if(hare){
+    limb('#f39b9f',0,-.101,-.076,.081,.03,.105);
+    for(let j=-1;j<=1;j++)limb('#f8b5ac',.058*j,-.069,-.217,.027,.023,.038)
+   }else if(monkey)limb('#e5a371',-side*.111,.007,-.079,.055,.061,.088);
+   else limb(i===1?'#a34220':'#c07049',0,-.086,-.051,.083,.028,.095)
+  }
+  pop()
+ }
+}
 function pilot(i,a,show){
  const cast=show?0:clamp(1-(animals[i][8]-a.cool)/.74,0,1),snap=sin(PI*cast);
 
@@ -2493,7 +2546,7 @@ function pilot(i,a,show){
  const spin=i===1||i===6;
  const lookBack=i===7||i===8||i===3||i===2;
  const bodyTurn=spin?TAU*ease((p-.154)/.661):lookBack?yay*(a.finale!=null?.21:2.83):0;
- const hop=(i===2?1.13*abs(sin(2*PI*p))**.84:i===1?1.29*jumping:i===6?1.02*jumping:.40*yay);
+ const hop=(i===2?1.13*abs(sin(2*PI*p))**.84:i===1?1.29*jumping:i===6?1.02*jumping:(a.finale!=null?.94:.66)*jumping);
  const rockBack=i===9?-.29*wave:i===7?.29*wave:i===3?.12*wave:0;
  if(i===5){hamster(a,show);return}
  if(i===4){electricEel(a,show,yay,snap);return}
@@ -2502,7 +2555,8 @@ function pilot(i,a,show){
  let headY=[1.97,1.65,1.65,1.68,0,0,1.74,1.59,2.22,1.81][i],x=i===0?0:-.23;
  const turn=a.rack||0,weight=a.bank||0;
  const lean=show?.025*sin(t*3):rockBack-weight*(i===3?.34:.275);
- group(x+1.19*sin(lean),.02*sin(t*4+i)+hop+1.19*(1-cos(lean)),.12,bodyTurn,i===9?.16*wave:0,lean);
+ const rise=i===8?.066:.103;
+ group(x+1.06*sin(lean),rise+.018*sin(t*4+i)+hop+1.06*(1-cos(lean)),.12,bodyTurn,i===9?.16*wave:0,lean);
  if(i===1){
  group(-.065,1.16+.08*snap,.145,.07+.075*sin(t*2.1),.15+.04*cos(t*3),.04+.08*sin(3*t)+.22*wave-.34*snap+.72*weight);
  put(squirrelTail,null,0,0,0,1,1,1);pop()
@@ -2516,7 +2570,7 @@ function pilot(i,a,show){
    put(fabric,q>26?'#ffb773':fur,-.57-r*cos(phi),.71+r*sin(phi),.12*u+.054*sin(t*3+u),thick,thick,thick)
   }pop()
  }
-
+ seatedLegs(i,k,fur,p,hop);
 
 
 
@@ -2530,20 +2584,21 @@ function pilot(i,a,show){
 
 
  if(i===8){
-  put(fabric,fur,0,1.52,0,.265,.75,.247);
+  put(fabric,fur,0,1.72,0,.265,.573,.247);
+  limb(fur,0,1.025,0,.392,.416,.354);
   for(let j=0;j<9;j++)put(fabric,fur,.273*sin(j*.7),1.24,.24*cos(j*.7),.176,.23,.173)
  }
  else {
-  put(fabric,fur,0,1.13,0,.56*k,.52*k,.485*k);
+  put(fabric,fur,0,1.075,0,.554*k,.582*k,.485*k);
   if(i===3)put(fabric,'#fff5df',0,1.17,-.255,.353,.509,.241)
  }
  put(fabric,i===8?'#27c0ae':animals[i][9],0,i===8?1.555:headY-.375*k,0,i===8?.317:.48*k,.108*k,i===8?.292:.45*k);
  for(let j of [-1,1]){
- const cheering=a.finale!=null||i===3||i===9||i===7||i===6||i===2||(i===8&&j===1);
+ const cheering=a.finale!=null||spin||i===3||i===9||i===7||i===6||i===2||(i===8&&j===1);
  if(!cheering||yay<.012){
-  const grip=-.62*turn-lean,px=-.067+j*.205*cos(grip),py=1.19+j*.205*sin(grip),paw=i===9||i===8?'#54372d':i===6?'#e8a675':i===7?'#efb184':fur;
-  foreArm(j*.4*k,1.21,-.058,px,py,-.457,(i===3?.148:.124)*k,fur);
-  put(fabric,paw,px,py,-.47,.099*k,.115*k,.108*k)
+  const grip=-.62*turn,dx=-.067+j*.205*cos(grip),dy=1.183+j*.205*sin(grip)*cos(.35)-rise-1.06,px=dx*cos(lean)+dy*sin(lean),py=1.06+dy*cos(lean)-dx*sin(lean),pz=-.578+j*.205*sin(grip)*sin(.35),paw=i===9||i===8?'#54372d':i===6?'#e8a675':i===7?'#efb184':fur;
+  foreArm(j*.4*k,1.21,-.058,px,py,pz+.02,(i===3?.148:.124)*k,fur);
+  put(fabric,paw,px,py,pz,.099*k,.115*k,.108*k)
  }else{
   const beat=sin(p*(i===3?25:18)+j*1.48);
   const sx=.396*j*k,sy=1.19;
@@ -2554,7 +2609,7 @@ function pilot(i,a,show){
   foreArm(ex,ey,-.17,wristX,wristY,z,.124*k,fur);
   put(fabric,i===9?'#392331':fur,wristX,wristY,z,.17*k,.19*k,.17*k)
  }
- if(i===0)put(fabric,fur,j*.79,1.12,.04,.3,.248,.42)
+
  }
  group(0,headY+(i===8?.13*snap:i===3?.12*snap:0),0,yay?i===9?-.3*wave:.13*wave:show?.18*sin(t*1.65):T-hornTime<.72?PI*.92:.12*sin(t*2.3)-.33*turn,i===9?-.62*wave+.22*(a.chain>0):.11*wave,.038*sin(t*3)+.1*wave-.092*weight,k);
  put(fabric,fur,0,0,0,.596,.553,.527);
@@ -2674,7 +2729,7 @@ function pilot(i,a,show){
  }
  if(i===3){
   for(let j=-1;j<=1;j++)put(tip,'#69edff',j*.134,.55-.044*abs(j),0,.11,.253+.11*snap,.091,0,0,-.38*j);
-  for(const s of [-1,1])put(fabric,fur,s*(.55+.15*snap),-.49+.36*snap,.04,.14,.35,.134,.19,0,s*(.48+.94*snap))
+
  }
 
  if(i===6){
@@ -2745,6 +2800,13 @@ const alloy=makeLit({metalness:.85,roughness:.2,envMapIntensity:1.36}),
  wind=batch(gridSurface(22,4,(u,v)=>[(u-.5)*(1.87-v*.162),.944+.451*v,v*.264+.135*(2*u-1)**2]),animals.length,screenGlass),
  lens=batch(new THREE.SphereGeometry(1,24,16),48,makeLit({roughness:.075,metalness:.59,envMapIntensity:1.55})),
  fabric=batch(new THREE.SphereGeometry(1,22,14),448,makeLit({roughness:.74,envMapIntensity:.41,normalMap:aggregate,normalScale:new THREE.Vector2(.17,.17)}));
+// Separate instance budget keeps a six-car field within the original fur mesh limit.
+const hind=batch(new THREE.SphereGeometry(1,16,11),240,fabric.material);
+const limb=(...v)=>put(hind,...v);
+function bone(color,x,y,z,X,Y,Z,r){
+ const dx=X-x,dy=Y-y,dz=Z-z,len=Math.hypot(dx,dy,dz);
+ limb(color,(x+X)/2,(y+Y)/2,(z+Z)/2,r,r,len*.5+.65*r,-Math.asin(dy/len),Math.atan2(dx,dz))
+}
 const ambientOval=(()=>{let el=document.createElement('canvas');el.width=el.height=128;let b=el.getContext('2d'),q=b.createRadialGradient(64,64,1,64,64,64);q.addColorStop(0,'#000000fc');q.addColorStop(.61,'#000000bb');q.addColorStop(1,'#00000000');b.fillStyle=q;b.fillRect(0,0,128,128);return batch(new THREE.PlaneGeometry(),124,new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(el),transparent:true,opacity:.84,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}))})();
 function contact(x,z,w,d,y=.044){put(ambientOval,white,x,y,z,w,d,1,-PI/2)}
 function polished(...args){put(metal,...args)}
@@ -2777,6 +2839,10 @@ function shell(i,z,j){
  y+=upper*(front*nose*(1-.58*side)+fender*flare*side);
  if(i===5||i===8)y+=.06*upper*(1-side)*ease((-z-.63)/.55);
  if(i===9||i===3||i===7)y+=front*.1*(1-abs(1-a/3));
+ // Sink the painted deck into the cockpit, leaving the windscreen lip and wheel arches intact.
+ const opening=ease((z+.865)/.17)*ease((.875-z)/.18);
+ if(a<5)y=mix(y,.386,opening);
+ else if(a<=9)y-=opening*(1-ease((a-7)/3))*.125*ease((y-.45)/.3);
  return [x,y]
 }
 // Painted racing stripes wrap over the nose and continue along the deck.
@@ -3249,13 +3315,30 @@ function auto3(a,show=false){
 
 
 
- rub('#0d1620',0,.992,.049,1.836,.17,1.734);
+ // Recessed footwell, seat bolsters and a dash behind the glass.
+ box('#111723',0,.43,0,1.75,.087,1.562);
+ box('#171a26',0,.853,-.739,1.73,.227,.174);
+ box('#141c2c',0,.668,.745,1.73,.415,.148);
+ for(const j of [-1,1]){
+  box('#151823',j*.832,.633,0,.093,.36,1.49);
+  rub('#241e23',j*.835,.809,.022,.111,.085,1.349);
+  if(i!==0){
+   const sx=j===1?.553:-.294;
+   rub('#231c22',sx,.55,.127,j===1?.522:1.02,.169,.82);
+   rub('#a8623c',sx,.617,.136,j===1?.466:.943,.127,.724);
+  }
+ }
+ if(i===0)rub('#72382b',0,.548,.209,1.68,.207,.761);
  const wz=i===0?-1.011:-.91;
  put(wind,white,0,0,wz,1,1,1);
  for(let k=-5;k<=5;k++){let t=k/5;polished('#24282f',t*.159,1.394,wz+.263+t*t*.116,.173,.033,.042,0,-t*.285)}
  for(let j of [-1,1]){
  if(i===5){rub('#211829',j*.446,1.107,.711,.72,.509,.321,-.175);rub('#683848',j*.446,1.123,.67,.664,.459,.297,-.175)}
- else if(i!==0){rub('#271d18',j*.446,1.178,.611,.735,.799,.322,-.174);rub('#b57950',j*.446,1.196,.569,.679,.744,.29,-.174)}
+ else if(i!==0){
+  const sx=j===1?.55:-.292,w=j===1?.516:.992;
+  rub('#271d18',sx,1.033,.603,w,.934,.273,-.174);
+  rub('#b57950',sx,1.043,.558,w-.052,.876,.25,-.174)
+ }
  polished(carbon,j*.884,1.163,wz+.254,.064,.562,.085,.52,0,j*.14);
  polished('#23262a',j*1.015,.981,-.48,.254,.042,.061,0,j*.27,j*.31);coat(f,j*1.168,1.036,-.514,.245,.129,.214);
  polished(silver,j*1.18,1.036,-.401,.189,.086,.011);
@@ -3287,9 +3370,16 @@ function auto3(a,show=false){
  for(let n=0;n<6;n++)polished(carbon,0,1.088,1.321+.075*n,1.091,.025,.035,-.094);
  pop();pop();group(0,(i===0?-.025:0)+(a.heave||0),0,0,0,a.load||0);
  if(i===0){rub('#2a1d1a',0,1.265,.894,1.71,.732,.228,-.13);rub('#773b1e',0,1.269,.817,1.611,.695,.211,-.13)}
- else if(i!==5)put(ring,dark,-.297,1.183,-.458,.211,.211,.211,.35);
- if(a.finale!=null)group(0,.31*abs(sin(TAU*a.finale)),0,0,0,.06*sin(2*TAU*a.finale));
- pilot(i,a,show);if(a.finale!=null)pop();if(!show)specialFX(a);
+ else if(i!==5){
+  cyl(carbon,-.297,1.062,-.598,.043,.337,.78);
+  group(-.297,1.183,-.458,0,.35,-.62*(a.rack||0));
+  put(ring,dark,0,0,0,.211,.211,.211);
+  box('#34394e',0,0,0,.401,.033,.044);
+  cyl(trimPaint[i],0,0,0,.063,.064,PI/2);pop()
+ }
+ const hopFinish=a.finale!=null&&i!==0&&i!==4&&i!==5;
+ if(hopFinish)group(0,.31*abs(sin(TAU*a.finale)),0,0,0,.06*sin(2*TAU*a.finale));
+ pilot(i,a,show);if(hopFinish)pop();if(!show)specialFX(a);
  if(a.cheer&&!disabled(a)){
   const p=reaction(a);
   for(let n=0;n<5;n++){
@@ -4697,7 +4787,7 @@ function render3(){
  const scale=port?min((R-X)/550,(B-Y)/980):min((R-X)/1030,(B-Y)/615),px=scale*(pick===0?(port?95:102):(port?99:106));
  let cx=(R+X)/2+(port?0:228*U),cy=Y+(B-Y)*(port?.371:.448);
  cam.fov=2*Math.atan(H/(2*px*10.7))*180/PI;
- cam.position.set(0,pick===5?7.54:3.21,pick===5?8.38:10.45);cam.lookAt(0,pick===0?1.615:pick===5?1.23:1.39,0);
+ cam.position.set(0,pick===5?7.54:4.5,pick===5?8.38:10.18);cam.lookAt(0,pick===0?1.615:pick===5?1.23:1.39,0);
  cam.setViewOffset(W,H,W/2-cx,H/2-cy,W,H);
  group(0,0,0,garageYaw());auto3({id:pick,vx:0,air:0,boost:0,zap:0},true);pop()
  }else{
