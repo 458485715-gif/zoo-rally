@@ -75,10 +75,6 @@ const startTrack=Number(new URLSearchParams(location.search).get('track'))-1;
 let course=Number.isInteger(startTrack)&&tracks[startTrack]?startTrack:([0,1,2,3,4][+storeGet('course',0)]||0),lengthM=tracks[course].len;
 function selectCourse(i){course=i;lengthM=tracks[i].len;save('course',i);chime(3+i*3);redrawUI=true}
 const bestKey=()=>'bestLong1_'+course;
-// AI decisions run at 80% pressure. Human controls and skill rules are unchanged.
-const aiPressure=.8;
-// Airborne sectors already delay nitro use. Ease straight-line pace less on those courses.
-const rivalPace=[.975,.984,.975,.975,.964],rivalBoost=[.8,1,.8,.95,.8];
 const cruise=25.7*1.5, nitroGain=15*2, nitroSeconds=2.36*1.5, wheelGain=nitroGain*1.5;
 function resize(){if(typeof releaseControls==='function')releaseControls();W=stage.clientWidth;H=stage.clientHeight;D=min(devicePixelRatio||1,2,2200/max(W,H));canvas.width=round(W*D);canvas.height=round(H*D);c.setTransform(D,0,0,D,0,0);c.lineCap=c.lineJoin='round';let s=safe.getBoundingClientRect();X=s.left;Y=s.top;R=s.right;B=s.bottom;port=(R-X)/(B-Y)<1.16;U=port?min((R-X)/405,(B-Y)/755):min((R-X)/1220,(B-Y)/690);redrawUI=true}
 function at(x,y,k=1,angle=0,ky=k){c.save();c.translate(x,y);c.rotate(angle);c.scale(k,ky)}
@@ -737,7 +733,7 @@ function start(){releaseControls();bottle=1;prepareRoad();rushCam=paceCam=0;
  const rivals=animals.map((_,id)=>id).filter(id=>id!==pick);
  for(let i=rivals.length-1;i>0;i--){const j=floor(Math.random()*(i+1));[rivals[i],rivals[j]]=[rivals[j],rivals[i]]}
  const grid=duel?(duel.host?[pick,duel.other]:[duel.other,pick]):[pick,...rivals.slice(0,5)];
- for(let i=0;i<grid.length;i++)cars.push({id:grid[i],slot:duel?i:grid[i],d:duel?0:[0,8,10,12,-2,-3][i],x:duel?(i?.38:-.38):[0,-.64,0,.64,-.67,.67][i],v:0,vx:0,bump:0,air:0,duration:1,peak:0,flight:null,boost:0,jumps:0,target:[0,-.64,0,.64,-.67,.67][i],next:2.6,base:cruise*rivalPace[course]-.32+aiPressure*([0,.41,.53,.68,.82][course]+rand()*1.35),finish:0,cd:0,nitros:0,slam:false,sling:0,flip:0,knock:0,flat:0,rebound:0,block:null,cool:0,nitroAt:(4.1+i*.94)/aiPressure,passUntil:0,passLane:0,think:(3+i*1.18)/aiPressure,uses:0,hits:0,ice:0,spin:0,immune:0,roll:0,drag:0,spikeKick:0,jet:0,splash:0,washed:0,land:0,stun:0,rings:0,streak:0,bestRun:0,shock:0,cheer:0,cheered:-1,chain:0,struck:0,shove:0,kickD:0,kickX:0,orb:0,blow:0,perfect:0,low:null,drops:0,fall:0,recovery:0,stunt:0,skims:0,tricks:0});
+ for(let i=0;i<grid.length;i++)cars.push({id:grid[i],slot:duel?i:grid[i],d:duel?0:[0,8,10,12,-2,-3][i],x:duel?(i?.38:-.38):[0,-.64,0,.64,-.67,.67][i],v:0,vx:0,bump:0,air:0,duration:1,peak:0,flight:null,boost:0,jumps:0,target:[0,-.64,0,.64,-.67,.67][i],next:2.6,base:cruise-.32+[0,.41,.53,.68,.82][course]+rand()*1.35,finish:0,cd:0,nitros:0,slam:false,sling:0,flip:0,knock:0,flat:0,rebound:0,block:null,cool:0,nitroAt:4.1+i*.94,passUntil:0,passLane:0,think:3+i*1.18,uses:0,hits:0,ice:0,spin:0,immune:0,roll:0,drag:0,spikeKick:0,jet:0,splash:0,washed:0,land:0,stun:0,rings:0,streak:0,bestRun:0,shock:0,cheer:0,cheered:-1,chain:0,struck:0,shove:0,kickD:0,kickX:0,orb:0,blow:0,perfect:0,low:null,drops:0,fall:0,recovery:0,stunt:0,skims:0,tricks:0});
  effects=[];
  hornTime=-10;me=cars[0];
  if(course){
@@ -1032,8 +1028,8 @@ function powerStep(dt){
    const packed=cars.some(b=>b!==a&&sameDeck(a,b)&&!b.finish&&!disabled(b)&&!guarded(b)&&!b.air&&Math.hypot((b.x-a.x)*6.55,b.d-a.d)<(course>=2?10:8.6));
    const shot=course>=2&&cars.some(b=>sameDeck(a,b)&&a!==b&&!b.finish&&!b.air&&!disabled(b)&&!guarded(b)&&abs(b.x-a.x)<(a.id===0?1.1:.47)&&(behind?b.d<a.d-4&&b.d>a.d-31:b.d>a.d+3&&b.d<a.d+(a.id===0?46:66)));
    const ready=a.id===9?packed:(a.id===2||a.id===4)?danger:a.id===5||(course>=2?shot:near);
-   if(ready&&usePower(a))a.think=elapsed+(a.cool+max(0,2-course)+rand()*max(.86,4-course*1.5))/aiPressure;
-   else a.think=elapsed+[.55,.35,.21,.18,.16][course]/aiPressure
+   if(ready&&usePower(a))a.think=elapsed+a.cool+max(0,2-course)+rand()*max(.86,4-course*1.5);
+   else a.think=elapsed+[.55,.35,.21,.18,.16][course]
   }
   if(a.jet>0&&!disabled(a)&&!a.air)waterSweep(a)
  }
@@ -1312,7 +1308,7 @@ function rivalLine(a,turn){
   const clear=abs(turn)<.54&&abs(heading(z+30)-heading(z))<.32;
   const sprint=lengthM-z<139;
   if(ahead||clear||sprint||course&&a.land>0){
-   a.nitroAt=elapsed+[12.1,11.3,10.5,10.35,10.25][course]/aiPressure;
+   a.nitroAt=elapsed+[12.1,11.3,10.5,10.35,10.25][course];
    a.boost=1.5*[1.94,2.23,2.37,2.4,2.42][course];
    if(ahead){
     const side=a.x<ahead.x?-1:1;
@@ -1371,10 +1367,10 @@ function advance(dt){
  }
  if(a.flip)steer=0;
  a.vx=mix(a.vx,steer,min(1,dt*response));a.x=clamp(a.x+a.vx*dt,-1,1);
- let target=player?cruise:a.base+sin(elapsed*.85+a.id*2)*1.25+clamp((me.d-a.d)*.083*(me.d>a.d?aiPressure:1),-2.7,4.6*aiPressure);
+ let target=player?cruise:a.base+sin(elapsed*.85+a.id*2)*1.25+clamp((me.d-a.d)*.083,-2.7,4.6);
  if(a.id===3)target+=abs(k)*1.5;
  if(a.roll)target+=wheelGain;
- else if(a.boost>0)target+=player?nitroGain:rivalBoost[course]*2*[8.25,10.5,10.6,10.7,10.8][course];
+ else if(a.boost>0)target+=player?nitroGain:2*[8.25,10.5,10.6,10.7,10.8][course];
  if(player&&(local?draft:duel.draft)>.66)target+=4;
  if(abs(a.x)>.887&&!a.air)target*=.74;
  if(a.flight)target=max(target,48);if(a.ice)target*=.60;if(a.bump>0)target*=.67;if(a.shock)target*=1-.67*ease(a.shock/.92);if(a.flip>0)target*=.49;if(a.drag>0)target*=.48+.52*(1-a.drag/dragTime)**3;
