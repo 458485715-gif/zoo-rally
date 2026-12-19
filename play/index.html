@@ -445,7 +445,7 @@ function modal(title,sub,rows,actions){
  rows.forEach((r,i)=>{let y=actions.length===3?-78+i*34:-68+i*46;rect(-155,y-(actions.length===3?15:19),310,actions.length===3?30:39,i===0?'#ffe995':'#e4edf0',12);label(r,0,y+1,16,ink)});end();
  actions.forEach(([t,fn],i)=>cta(x,y+(actions.length===3?69+i*65:actions.length===1?174:121+i*73)*k,292*k,58*k,t,fn,!i))
 }
-// Private multiplayer lobby. Load signalling only on explicit opt-in.
+// Load signalling only after a player chooses a room or opts into public play.
 let duel=null,peerLoading=null;
 const room=document.createElement('dialog');
 room.id='duel-room';room.setAttribute('aria-label','多人PVP');
@@ -460,8 +460,8 @@ room.innerHTML=`<style>
 #duel-room button:active{transform:scale(.97)}
 #duel-room button:disabled{background:#304459;color:#b1c5d8}
 #duel-room #duel-close{position:absolute;right:12px;top:10px;background:none;color:white;width:42px;height:42px;font-size:24px}
-#duel-room #duel-join{width:37%;background:#e1effb}
-#duel-room input{width:60%;background:#061423;color:white;border:1px solid #687e92;text-align:center;letter-spacing:4px;user-select:text;-webkit-user-select:text}
+#duel-room #duel-join{width:49%;background:#e1effb}
+#duel-room input{width:48%;background:#061423;color:white;border:1px solid #687e92;text-align:center;letter-spacing:4px;user-select:text;-webkit-user-select:text}
 #duel-room input::placeholder{letter-spacing:1px;font-weight:500;color:#94a9c0}
 #duel-room form{display:flex;justify-content:space-between;margin-top:10px}
 #duel-room small{display:block;color:#9cb5ca;font-size:12px;line-height:1.55;margin-top:12px}
@@ -509,6 +509,24 @@ room.innerHTML=`<style>
 }
 #duel-room footer{color:#ffdc83;font-size:14px;margin-top:9px}
 #duel-room .course strong{font:bold 18px monospace;letter-spacing:2px}
+#duel-room .ways{display:grid;gap:12px;margin:14px 0 4px}
+#duel-room .ways article{padding:14px;background:#1b344b;border:1px solid #36546d;border-radius:14px}
+#duel-room .ways h3{margin:0;font-size:16px}
+#duel-room .ways small{margin:5px 0 0;color:#bfd1e0}
+#duel-room .ways button{font-size:16px}
+#duel-room .ways #duel-join{background:#dbff44}
+#duel-room .ways .quick{margin-top:10px;background:#86e2ff}
+#duel-room .ways .fresh{margin-top:8px;background:transparent;color:#dbff44;border:1px solid #648099;font-size:14px;height:38px}
+#duel-room .ways .fresh:active{background:#2e4a64}
+#duel-room .ways .quick-note{color:#beddec}
+#duel-room .matching{color:#86e2ff}
+#duel-room footer:empty{display:none}
+@media(max-height:500px) and (min-width:570px){
+ #duel-room:has(.ways){width:min(94vw,760px)}
+ #duel-room .ways{grid-template-columns:1.08fr 1fr;gap:8px;margin-top:8px}
+ #duel-room .ways article{padding:10px}
+ #duel-room .ways .fresh{height:34px}
+}
 #duel-room .versus>*{flex:1;text-align:center;font-size:clamp(11px,3vw,14px);font-style:normal}
 #duel-room .versus{gap:3px}
 #duel-room .duel-drivers button::after{inset:0}
@@ -533,15 +551,29 @@ room.querySelector('button').onclick=()=>home();
 function openDuel(error=''){
  if(duel)home();
  releaseControls();if(!room.open)room.showModal();
- pane.innerHTML=`<p>2–3 人　·　好友准备后由房主开赛</p>
- <button>创建房间 · ${tracks[course].title}</button>
- <form><input aria-label="房间号" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 位房间号"><button id="duel-join">加入房间</button></form>
- <footer></footer><small>房主选好赛道建房，好友扫码输入房间号。房间号只分享给好友。<br>联机使用 PeerJS，直连可能向对方显示网络地址。</small>`;
+ pane.innerHTML=`<p>2–3 人 · 先到当房主，选好车手后由房主开赛</p>
+ <footer role="status"></footer><div class="ways">
+ <article><h3>指定房间 · ${tracks[course].title}</h3>
+ <small class="room-hint">和朋友约好 6 位房号，没人时自动建房。只与朋友分享房号。</small>
+ <form><input aria-label="房间号" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 位房间号"><button id="duel-join">加入指定房间</button></form>
+ <button class="fresh">生成新房号并开房</button></article>
+ <article><h3>随机对手</h3>
+ <small>无需房号，和同时在线的车手同场。赛道跟随房主，不加入好友房。</small>
+ <button class="quick">快速匹配</button>
+ <small class="quick-note">公开匹配会与陌生人直连，对方可能看到你的网络地址。</small></article>
+ </div><small>使用 PeerJS 直连，无需定位。好友房也可能向对方显示网络地址。</small>`;
  const field=pane.querySelector('input'),note=pane.querySelector('footer');note.textContent=error;
- pane.querySelector('button').onclick=()=>connectDuel(true);
+ const last=storeGet('room','');
+ if(/^\d{6}$/.test(last)){
+  field.value=last;
+  pane.querySelector('.room-hint').textContent='已填好上次的房号，直接加入或点号码修改。没人时自动建房。'
+ }
+ field.onfocus=()=>field.select();
+ pane.querySelector('.fresh').onclick=()=>connectDuel(true);
+ pane.querySelector('.quick').onclick=()=>connectDuel(true,null,'public');
  field.oninput=()=>field.value=field.value.replace(/\D/g,'');
  pane.querySelector('form').onsubmit=e=>{e.preventDefault();if(!/^\d{6}$/.test(field.value)){note.textContent='请输入完整的 6 位房间号';return}
- const code=field.value;field.blur();connectDuel(false,code)}
+ const code=field.value;field.blur();connectDuel(true,code,'shared')}
 }
 function peerLibrary(){
  if(window.Peer)return Promise.resolve();
@@ -581,9 +613,10 @@ function lobby(){
   if(!s)return '<i>空位 · 可加入</i>';
   return '<'+tag+'>'+(i?'P'+(i+1):'房主')+(i===r.seat?' (我)':'')+' · '+name(s.id)+(i&&s.ready?' ✓':'')+'</'+tag+'>'
  }).join('');
- pane.innerHTML='<p class="course">'+tracks[course].title+'　'+n+'/3　房间 <strong>'+r.code+'</strong></p>'+
+ const roomTitle=r.mode==='public'?'<span class="matching">快速匹配</span>':'房间 <strong>'+r.code+'</strong>';
+ pane.innerHTML='<p class="course">'+tracks[course].title+'　'+n+'/3　'+roomTitle+'</p>'+
  '<div class="versus">'+players+'</div><div class="duel-drivers"></div>'+
- '<div class="tip" aria-live="polite">'+(r.denied?'<aside>好友已选这位，请换一个。</aside>':'')+
+ '<div class="tip" aria-live="polite">'+(r.denied?'<aside>这位车手已被选走，请换一个。</aside>':'')+
  skillInfo(mine.id,'我')+r.slots.map((s,i)=>i!==r.seat&&validDriver(s.id)?skillInfo(s.id,i?'P'+(i+1):'房主'):'').join('')+'</div><button class="confirm"></button>';
  const grid=pane.querySelector('.duel-drivers');
  animals.forEach((a,i)=>{
@@ -597,7 +630,7 @@ function lobby(){
   try{c=pic.getContext('2d');c.lineJoin=c.lineCap='round';
    at(46,46,1.11);drawPortraitHead(i);end()
   }finally{c=prevCtx}
-  btn.append(pic,document.createTextNode(taken?'好友':own?'已选':a[6]));btn.title=a[0]+' · '+a[6]+' · '+a[7];
+  btn.append(pic,document.createTextNode(taken?'已占用':own?'已选':a[6]));btn.title=a[0]+' · '+a[6]+' · '+a[7];
   btn.onclick=()=>{
    if(duel!==r||r.phase!=='lobby'||own||taken||mine.ready)return;
    unlock();r.denied=false;
@@ -608,7 +641,7 @@ function lobby(){
  });
  const action=pane.querySelector('.confirm');
  action.disabled=r.host?!canStart:!validDriver(mine.id);
- action.textContent=!validDriver(mine.id)?'请先选择车手':r.host?(n===1?'等待好友加入':canStart?'开始对决':'等待好友准备'):(mine.ready?'已准备 · 点击取消':'我准备好了');
+ action.textContent=!validDriver(mine.id)?'请先选择车手':r.host?(n===1?(r.mode==='public'?'正在匹配对手… · 可随时退出':'等待好友加入'):canStart?'开始对决':'等待车手准备'):(mine.ready?'已准备 · 点击取消':'我准备好了');
  action.onclick=()=>{
   unlock();if(duel!==r||r.phase!=='lobby')return;
   action.disabled=true;
@@ -627,16 +660,30 @@ function returnRoom(r,clear=true){
  for(const s of r.slots){s.ready=false;if(clear)s.id=null}
  if(!room.open)room.showModal()
 }
-async function connectDuel(host,code){
+// PeerJS grants a room ID to exactly one host. Concurrent entrants who
+// lose that claim join it instead. Public IDs never overlap numeric rooms.
+async function connectDuel(host,code,mode='fresh',pool=0,retry=0){
  unlock();
  const random=()=>crypto.getRandomValues(new Uint32Array(1))[0];
- code=code||String(100000+random()%900000);
+ const quick=mode==='public';
+ code=quick?'open-'+protocol+'-'+pool:code||String(100000+random()%900000);
  const prefix='zoo458-duel3-',now=performance.now();
- const r=duel={host,code,course,phase:'link',since:now,links:[],seat:0,slots:[emptySeat()]};
- pane.innerHTML='<p>正在连接房间…</p>';
+ const r=duel={host,code,mode,course,phase:'link',since:now,links:[],seat:0,slots:[emptySeat()]};
+ pane.innerHTML=quick?'<p role="status">正在寻找空位…</p>':'<p role="status">正在连接房间…</p>';
  const fail=msg=>{if(duel===r)openDuel(msg)};
+ function reconnect(asHost,nextCode,nextPool,nextRetry){
+  if(duel!==r||r.phase!=='link')return;
+  duel=null;clearInterval(r.timer);r.peer?.destroy();
+  connectDuel(asHost,nextCode,mode,nextPool,nextRetry)
+ }
+ function nextPool(){
+  if(pool>=11)return fail('匹配房间暂时繁忙，请稍后重试。');
+  reconnect(true,null,pool+1,0)
+ }
+ r.nextPool=nextPool;
  r.timer=setInterval(()=>{
   const t=performance.now();if(r!==duel)return;
+  if(quick&&!host&&r.phase==='link'&&t-r.since>10500)return nextPool();
   if(r.phase==='link'&&t-r.since>20000)return fail('连接超时，请检查网络或重新建房。');
   for(const p of host?[...r.links]:r.server?[r.server]:[]){
    if(t-p.last>18000||r.phase==='loading'&&!p.loaded&&t-r.since>20000)p.leave();
@@ -646,7 +693,21 @@ async function connectDuel(host,code){
  try{
   await peerLibrary();if(duel!==r)return;
   const peer=r.peer=new Peer(prefix+(host?code:'g'+random().toString(36)+random().toString(36)),{secure:true,debug:0});
-  peer.on('error',e=>{if(r.phase==='link'||(host&&!r.links.length))fail(e.type==='peer-unavailable'?'找不到房间，请检查房间号。':e.type==='unavailable-id'?'房号已被占用，请重新建房。':'联机服务未连接，请换网络后重试。')});
+  peer.on('error',e=>{
+   if(duel!==r)return;
+   if(r.phase==='link'){
+    if(host&&e.type==='unavailable-id'){
+     if(mode!=='fresh')return reconnect(false,code,pool,retry);
+     if(retry<2)return reconnect(true,null,pool,retry+1)
+    }
+    if(!host&&e.type==='peer-unavailable'){
+     if(retry===0)return reconnect(true,code,pool,1);
+     if(quick)return nextPool()
+    }
+    return fail('未能连接房间，请检查网络后再试。')
+   }
+   if(host&&!r.links.length&&e.type==='network')fail('联机服务已断开，请重试。')
+  });
   peer.on('disconnected',()=>{if(r===duel&&!peer.destroyed)try{peer.reconnect()}catch{}});
   function bind(line){
    const p={line,last:performance.now()};if(!host)r.server=p;
@@ -655,6 +716,7 @@ async function connectDuel(host,code){
    p.leave=()=>{
     if(p.gone)return;p.gone=true;clearTimeout(expiry);line.close();
     if(r!==duel)return;
+    if(!host&&quick&&r.phase==='link')return nextPool();
     if(!host)return fail('房主已退出或网络断开。');
     const i=r.links.indexOf(p);if(i<0)return;
     r.links.splice(i,1);r.slots.splice(i+1,1);
@@ -676,7 +738,7 @@ async function connectDuel(host,code){
   }
   peer.on('connection',line=>{if(host)bind(line);else line.close()});
   peer.on('open',()=>{if(duel!==r||r.phase!=='link'||r.line)return;
-   if(host){r.phase='lobby';lobby()}
+   if(host){r.phase='lobby';if(!quick)save('room',code);lobby()}
    else bind(peer.connect(prefix+code,{serialization:'json',reliable:true}))
   })
  }catch{fail('暂时无法开启联机，请检查网络和浏览器。')}
@@ -691,12 +753,16 @@ function beginDuel(){
 function duelMessage(r,m,p){
  const [op,v,k]=m;if(op==='ping')return;
  if(!r.host){
-  if(op==='reject'){openDuel(String(v));return}
+  if(op==='reject'&&r.phase==='link'){
+   if(r.mode==='public')r.nextPool();else openDuel(String(v).slice(0,100));
+   return
+  }
   if(op==='roster'){
    const slots=m[4],seat=m[3];
    if(v!==protocol||!Number.isInteger(k)||!tracks[k]||!Array.isArray(slots)||slots.length<2||slots.length>3||!Number.isInteger(seat)||seat<1||seat>=slots.length)throw Error();
    const ids=slots.map(s=>s.id).filter(i=>i!==null);
    if(!ids.every(validDriver)||new Set(ids).size!==ids.length)throw Error();
+   if(r.phase==='link'&&r.mode!=='public')save('room',r.code);
    if(r.phase!=='lobby')returnRoom(r);
    course=k;lengthM=tracks[k].len;r.seat=seat;r.slots=slots;r.denied=m[5]===true;
    if(validDriver(slots[seat].id)&&pick!==slots[seat].id)choose(slots[seat].id);
@@ -750,12 +816,12 @@ function requestDraft(){
  if(r.host)commitDraft(r);else sendDuel(['askDraft'])
 }
 function pickAgainAction(r){
- return [r.wantDraft?'等待好友确认':r.peerDraft?'同意重选技能':'重选技能',requestDraft]
+ return [r.wantDraft?'等待对手确认':r.peerDraft?'同意重选技能':'重选技能',requestDraft]
 }
 function duelPause(){
  const r=duel;
- modal('对决暂停',tracks[course].title+'　·　房间 '+r.code,
-  [animals[pick][0]+'　·　'+animals[pick][6],r.wantDraft?'等待好友确认':r.peerDraft?'好友想重选技能':'全员同意后可重新选角','重选将结束本局，房间保留'],
+ modal('对决暂停',tracks[course].title+'　·　'+(r.mode==='public'?'快速匹配':'房间 '+r.code),
+  [animals[pick][0]+'　·　'+animals[pick][6],r.wantDraft?'等待对手确认':r.peerDraft?'对手想重选技能':'全员同意后可重新选角','重选将结束本局，房间保留'],
   [['继续比赛',resume],pickAgainAction(r),['退出房间',home]])
 }
 function duelResult(){
@@ -1053,7 +1119,7 @@ function applyDuelFrame(r,m){
   if(a.hits>hits){
    const hitMe=a.hitMask&(1<<r.seat);
    raceCue(a,hitMe?me:cars.find(b=>a.hitMask&(1<<b.slot))||cars.find(b=>b!==a));
-   if(a===me)say('命中好友 · 加速！');else if(hitMe){struck=true;flash=.27;say('被'+animals[a.id][6]+'击中！')}
+   if(a===me)say('命中对手 · 加速！');else if(hitMe){struck=true;flash=.27;say('被'+animals[a.id][6]+'击中！')}
   }
   if(a.id===5&&a.roll&&a.cheer>cheer)raceCue(a,a)
  });
@@ -4768,7 +4834,7 @@ function victoryNames(){
   const a=pair[i],x=(X+R)/2+(i?side:-side);
   at(x,min(Y+field-16*k,cy+2.36*px),k);
   rect(-64,-13,128,26,'#0b1831e8',13,'#fff9',1);
-  label((i?(duel?'好友':'对手'):'我')+' · '+animals[a.id][0]+'  '+(sorted.indexOf(a)+1)+'名',0,0,13,sorted[0]===a?sun:white);
+  label((i?'对手':'我')+' · '+animals[a.id][0]+'  '+(sorted.indexOf(a)+1)+'名',0,0,13,sorted[0]===a?sun:white);
   end()
  }
 }
@@ -5012,7 +5078,7 @@ function hud(){
  if(duel){
   const others=cars.filter(a=>a!==me),other=others.sort((a,b)=>abs(a.d-me.d)-abs(b.d-me.d))[0],delta=round(me.d-other.d);
   others.forEach((a,i)=>oval(-len/2+len*a.d/lengthM,-6+i*12,4,4,i?'#7adfff':'#ff8974'));
-  const status=cars.length===3?(scene==="count"?"三人竞速":"第 "+rank()+" / 3 名"):other.finish?'好友已冲线':me.finish?'你已冲线':scene==='count'||other.d-me.d>=28?'VS  '+animals[other.id][0]:
+  const status=cars.length===3?(scene==="count"?"三人竞速":"第 "+rank()+" / 3 名"):other.finish?'对手已冲线':me.finish?'你已冲线':scene==='count'||other.d-me.d>=28?'VS  '+animals[other.id][0]:
     delta===0?'并驾齐驱':(delta>0?'领先 ':'落后 ')+abs(delta)+' m';
   const inline=scene!=='count'&&!port;
   label(status,inline?55:0,inline||scene==='count'?21:42,16,delta>0?acid:'#fff1de','center',3,ink)
@@ -5062,7 +5128,7 @@ function hud(){
  const splitHint=fork?(abs(me.x-fork.lane)<fork.r?'对准绿桥 · 保持方向':fork.lane<me.x?'◀  向左飞上近道':'向右飞上近道  ▶'):course===2&&me.low&&!me.fall&&me.d<me.low.end+102?(abs(me.x+me.low.lane)<.34?'金色加速带 · 保持方向':-me.low.lane<me.x?'◀  左侧加速带':'右侧加速带  ▶'):'';
  const nextHoop=course===3&&items.find(o=>o.type==='hoop'&&o.z>me.d&&o.z<me.d+57);
  const orbitTip=nextHoop?(abs(nextHoop.x-me.x)<.32?'对准光环 · 保持位置':nextHoop.x<me.x?'◀  左侧穿环':'右侧穿环  ▶'):me.flight?.orbit?'失重滑行 · 松手停横移':course===3&&loops.some(([s])=>me.d>s-40&&me.d<s)?'竖环入口 · 自动吸附':course===3&&rolls.some(([s])=>me.d>s-37&&me.d<s)?'即将翻滚 · 方向不变':'';
- let msg=duel&&me.finish?'已冲线 · 等待好友':me.stun?'摆锤击晕  '+me.stun.toFixed(1)+'s':me.shove?'被铁链击退！':me.chain?(me.chain>chainTime-chainExtend?'甩出铁链！':me.chain<chainExtend?'收链！':'铁链横扫  '+(me.chain>chainTime/2?'1':'2')+' / 2'):me.orb?(me.orb>.49?'气球悬停  '+me.orb.toFixed(1)+'s':'气球破了 · 落地！'):me.flip?'松果炸弹 · 腾空翻转！':me.flat>0?'压扁了！昏迷 '+(Math.ceil(me.flat*10)/10).toFixed(1)+'s':me.knock>0?(me.peak>3?'被刺球撞飞！':'被兔子震飞了！'):me.spin?'香蕉皮 · 晕头转向！':me.ice?'原地冰冻  '+me.ice.toFixed(1)+'s':me.shock>0?(course===4?'糖浆减速  ':'触电减速  ')+me.shock.toFixed(1)+'s':me.zap?'闪电减速  '+me.zap.toFixed(1)+'s':course===4&&fireTip()?fireTip():splitHint?splitHint:orbitTip?orbitTip:me.flight?(abs(me.x-me.flight.lane)<.29?(me.flight.wind?'已对准 · 注意侧风':'对准落点 · 保持！'):me.flight.lane<me.x?'◀  向左对准绿色落点':'向右对准绿色落点  ▶'):nextGap?'跳台  '+Math.ceil(nextGap.z-me.d)+' m · 自动起跳':me.ball?(me.ricochet?'护栏反弹！':'刺球冲锋  '+me.ball.toFixed(1)+'s'):warning?(warning.type==='hammer'?hammerHint(warning):warning.type==='roller'?(warning.x>0?'◀  带电滚筒 · 往左绕':'带电滚筒 · 往右绕  ▶'):warning.type==='wall'?(warning.pass<0?'◀  从左侧绕过轮胎墙':'从右侧绕过轮胎墙  ▶'):warning.type==='drone'?'无人机巡飞 · 注意换道':warning.type==='cargo'?cargoHint(warning,me):'小心横滚草球！'):ttl>0?toast:me.roll?'飞轮 · 1.5倍提速！':me.boost>0?'冲刺中！':draft>.66?'尾流加速':abs(me.x)>.887?'回到赛道！':'';
+ let msg=duel&&me.finish?'已冲线 · 等待对手':me.stun?'摆锤击晕  '+me.stun.toFixed(1)+'s':me.shove?'被铁链击退！':me.chain?(me.chain>chainTime-chainExtend?'甩出铁链！':me.chain<chainExtend?'收链！':'铁链横扫  '+(me.chain>chainTime/2?'1':'2')+' / 2'):me.orb?(me.orb>.49?'气球悬停  '+me.orb.toFixed(1)+'s':'气球破了 · 落地！'):me.flip?'松果炸弹 · 腾空翻转！':me.flat>0?'压扁了！昏迷 '+(Math.ceil(me.flat*10)/10).toFixed(1)+'s':me.knock>0?(me.peak>3?'被刺球撞飞！':'被兔子震飞了！'):me.spin?'香蕉皮 · 晕头转向！':me.ice?'原地冰冻  '+me.ice.toFixed(1)+'s':me.shock>0?(course===4?'糖浆减速  ':'触电减速  ')+me.shock.toFixed(1)+'s':me.zap?'闪电减速  '+me.zap.toFixed(1)+'s':course===4&&fireTip()?fireTip():splitHint?splitHint:orbitTip?orbitTip:me.flight?(abs(me.x-me.flight.lane)<.29?(me.flight.wind?'已对准 · 注意侧风':'对准落点 · 保持！'):me.flight.lane<me.x?'◀  向左对准绿色落点':'向右对准绿色落点  ▶'):nextGap?'跳台  '+Math.ceil(nextGap.z-me.d)+' m · 自动起跳':me.ball?(me.ricochet?'护栏反弹！':'刺球冲锋  '+me.ball.toFixed(1)+'s'):warning?(warning.type==='hammer'?hammerHint(warning):warning.type==='roller'?(warning.x>0?'◀  带电滚筒 · 往左绕':'带电滚筒 · 往右绕  ▶'):warning.type==='wall'?(warning.pass<0?'◀  从左侧绕过轮胎墙':'从右侧绕过轮胎墙  ▶'):warning.type==='drone'?'无人机巡飞 · 注意换道':warning.type==='cargo'?cargoHint(warning,me):'小心横滚草球！'):ttl>0?toast:me.roll?'飞轮 · 1.5倍提速！':me.boost>0?'冲刺中！':draft>.66?'尾流加速':abs(me.x)>.887?'回到赛道！':'';
  if(msg){at(port?R-98*u:m,Y+(port?129:course===4?74:84)*u,u*(port?.76:course===4?.92:1));rect(-116,-19,232,38,'#091429e0',8);label(msg,0,1,17,me.ice?'#8deeff':me.spin?sun:acid);end()}
 
 
