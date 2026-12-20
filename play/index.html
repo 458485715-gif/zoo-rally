@@ -579,15 +579,18 @@ room.innerHTML=`<style>
 #duel-room[data-turn="1"] .versus,#duel-room[data-turn="1"] .tip,#duel-room[data-turn="1"] .course{margin:4px 0}
 #duel-room[data-turn="-1"] .ways{grid-template-columns:1fr}
 #duel-room[data-turn="-1"] .course{position:static}
-</style><button id="duel-close" aria-label="关闭房间">×</button><h2><em>多人PVP</em> <span style="font:600 12px system-ui;color:#a9c4df">联机 06</span></h2><section></section>`;
+</style><button id="duel-close" aria-label="关闭房间">×</button><h2><em>多人PVP</em> <span style="font:600 12px system-ui;color:#a9c4df">联机 07</span></h2><section></section>`;
 document.body.append(room);
 const pane=room.querySelector('section');
 function closeDuel(){
- const r=duel;duel=null;room.close();
+ const r=duel;
+ if(r&&!r.host&&r.line?.open)sendDuel(['bye']);
+ duel=null;room.close();
  if(!r)return;
- clearInterval(r.timer);r.peer?.destroy();
+ stopDuelNetwork(r);
  if(r.course!==course){course=r.course;lengthM=tracks[course].len}
 }
+addEventListener('pagehide',()=>{if(duel)home()});
 room.oncancel=e=>{e.preventDefault();home()};
 room.querySelector('button').onclick=()=>home();
 function openDuel(error=''){
@@ -603,7 +606,7 @@ function openDuel(error=''){
  <small>无需房号，和同时在线的车手同场。赛道跟随房主，不加入好友房。</small>
  <button class="quick">快速匹配</button>
  <small class="quick-note">公开匹配会与陌生人直连，对方可能看到你的网络地址。</small></article>
- </div><small>使用 PeerJS 直连，无需定位。好友房也可能向对方显示网络地址。</small>`;
+ </div><small>使用 PeerJS 直连，必要时由房内车手转接。其他车手可能看到你的网络地址。</small>`;
  const field=pane.querySelector('input'),note=pane.querySelector('footer');note.textContent=error;
  if(error)room.scrollTop=0;
  const last=storeGet('room','');
@@ -616,7 +619,7 @@ function openDuel(error=''){
  pane.querySelector('.quick').onclick=()=>connectDuel(true,null,'public');
  field.oninput=()=>field.value=field.value.replace(/\D/g,'');
  pane.querySelector('form').onsubmit=e=>{e.preventDefault();if(!/^\d{6}$/.test(field.value)){note.textContent='请输入完整的 6 位房间号';return}
- const code=field.value;field.blur();connectDuel(true,code,'shared')}
+ const code=field.value;field.blur();connectDuel(false,code,'shared')}
 }
 function peerLibrary(){
  if(window.Peer)return Promise.resolve();
@@ -642,9 +645,101 @@ function sendDuel(msg,to){
   try{line.send(msg)}catch{line.close()}
  }
 }
+// A direct guest can carry one extra channel for the third phone. No
+// additional service is involved. The host still owns seats and physics.
+function stopHelper(r){
+ const h=r.helper;r.helper=null;
+ if(h){clearTimeout(h.retry);h.peer?.destroy()}
+}
+function stopDuelNetwork(r){
+ clearInterval(r.timer);stopHelper(r);r.peer?.destroy()
+}
+function updateHelper(r,enabled){
+ if(!enabled){
+  if(!r.helper?.path)stopHelper(r);
+  return
+ }
+ if(r.helper||r.host||r.via||!r.line?.open)return;
+ const h=r.helper={};
+ const listen=()=>{
+  if(duel!==r||r.helper!==h||h.path)return;
+  if(r.phase!=='lobby'||r.slots.length!==2){stopHelper(r);return}
+  let peer;
+  try{peer=h.peer=new Peer(r.helperID,r.settings)}catch{stopHelper(r);return}
+  const retry=()=>{
+   if(r.helper!==h||h.peer!==peer||h.path)return;
+   h.peer=null;peer.destroy();h.retry=setTimeout(listen,3500)
+  };
+  peer.on('error',e=>{if(!peer.open)retry()});
+  peer.on('disconnected',()=>{if(!h.path)retry()});
+  peer.on('connection',line=>{
+   if(r!==duel||r.helper!==h||h.path||r.phase!=='lobby'||r.slots.length!==2){line.close();return}
+   const id=line.connectionId;
+   const path=h.path={id,line};
+   const timer=setTimeout(()=>{if(!path.started)end()},9500);
+   function end(){
+    clearTimeout(timer);
+    if(h.path!==path)return;
+    h.path=null;line.close();
+    if(duel!==r||r.helper!==h)return;
+    if(path.started)sendDuel(['unroute',id]);
+    if(!peer.open)retry()
+   }
+   path.end=end;
+   line.on('close',end);line.on('error',end);
+   line.on('data',m=>{
+    if(r!==duel||h.path!==path||r.helper!==h||!Array.isArray(m))return;
+    if(!path.started&&m[0]!=='join')return;
+    if(!guestMessages.has(m[0])||m.length>3)return;
+    path.started=true;clearTimeout(timer);
+    sendDuel(['route',id,m])
+   })
+  })
+ };
+ listen()
+}
+const guestMessages=new Set(['join','ping','driver','ready','loaded','again','askDraft','pause','resume','key','skill','loot','landBoost','boost','bye']);
+function relayMessage(r,p,m,bind){
+ const [op,id,data]=m;
+ if(op!=='route'&&op!=='unroute')return false;
+ if(typeof id!=='string'||id.length>100||p.parent)return true;
+ if(!r.host){
+  const path=r.helper?.path;
+  if(path?.id===id){
+   if(op==='unroute')path.end();
+   else if(Array.isArray(data)&&path.line.open){
+    if(data[0]!=='state'||data[1]!=='race'||path.line.dataChannel?.bufferedAmount<8192)sendDuel(data,path.line)
+   }
+  }
+  return true
+ }
+ if(op==='unroute'){
+  if(p.child?.id===id)p.child.leave();
+  return true
+ }
+ if(!Array.isArray(data)||!guestMessages.has(data[0]))return true;
+ if(!p.child&&data[0]==='join'){
+  const handlers={};
+  const channel={
+   get open(){return !p.gone&&p.line.open&&p.child?.id===id},
+   get dataChannel(){return p.line.dataChannel},
+   on(event,fn){handlers[event]=fn},
+   send(msg){sendDuel(['route',id,msg],p.line)},
+   close(){
+    if(p.child?.id!==id)return;
+    p.child=null;
+    if(!p.gone)sendDuel(['unroute',id],p.line)
+   }
+  };
+  const child=bind(channel,p);
+  p.child=Object.assign(child,{id,receive:handlers.data})
+ }
+ if(p.child?.id===id)p.child.receive(data);
+ return true
+}
 function announceDrivers(r,denied){
  if(duel!==r||!r.host||r.phase!=='lobby')return;
- r.links.forEach((p,i)=>sendDuel(['roster',protocol,course,i+1,r.slots,p===denied],p.line));
+ r.links.forEach((p,i)=>sendDuel(['roster',protocol,course,i+1,r.slots,p===denied,r.slots.length===2&&!p.parent,r.links.some(q=>q.parent)],p.line));
  lobby()
 }
 function lobby(){
@@ -682,6 +777,12 @@ function lobby(){
  }
  pane.querySelector('.course').innerHTML=tracks[course].title+'　'+n+'/3　'+roomTitle;
  pane.querySelector('.versus').innerHTML=players;
+ const note=pane.querySelector('.net-info');
+ const routed=r.host?r.links.some(q=>q.parent):r.routed;
+ if(routed||note.dataset.path==='via'){
+  note.textContent=routed?'3 人已连接 · 第三位车手由第二位转接，请保持游戏在前台。':'';
+  note.dataset.path=routed?'via':''
+ }
  pane.querySelector('.tip').innerHTML=(r.denied?'<aside>这位车手已被选走，请换一个。</aside>':'')+
   skillInfo(mine.id,'我')+r.slots.map((s,i)=>i!==r.seat&&validDriver(s.id)?skillInfo(s.id,i?'P'+(i+1):'房主'):'').join('');
  animals.forEach((a,i)=>{
@@ -720,7 +821,8 @@ async function connectDuel(host,code,mode='fresh',pool=0,retry=0){
  const quick=mode==='public';
  code=quick?'open-'+protocol+'-'+pool:code||String(100000+random()%900000);
  const prefix='zoo458-duel3-',now=performance.now();
- const r=duel={host,code,mode,course,phase:'link',since:now,links:[],seat:0,slots:[emptySeat()]};
+ const via=!host&&retry===2;
+ const r=duel={host,code,mode,course,via,helperID:prefix+code+'-seat2',phase:'link',since:now,links:[],seat:0,slots:[emptySeat()]};
  pane.innerHTML=quick?'<p role="status">正在寻找空位…</p>':'<p role="status">正在连接房间…</p>';
  const fail=msg=>{
   if(duel!==r)return;
@@ -734,13 +836,14 @@ async function connectDuel(host,code,mode='fresh',pool=0,retry=0){
  }
  function retryRoom(){
   if(duel!==r||r.phase!=='link')return;
-  if(retry<1)return reconnect(false,code,pool,retry+1);
-  fail('已找到房间，但两次直连均未成功。请确认双方使用相同版本，或切换网络后重试。')
+  if(retry<2)return reconnect(false,code,pool,2);
+  if(via)return reconnect(false,code,pool,3);
+  fail('无法连接房主和房内车手。请让房主保持游戏在前台，确认大家已刷新至联机 07。')
  }
- if(!host)linkStatus((quick?'匹配到车手':'找到房间 '+code)+(retry?'，正在重试原房间…':'，正在建立连接…'));
+ if(!host)linkStatus((quick?'匹配到车手':'正在加入房间 '+code)+(via?'，尝试由房内车手转接…':retry?'，正在重试…':'…'));
  function reconnect(asHost,nextCode,nextPool,nextRetry){
   if(duel!==r||r.phase!=='link')return;
-  duel=null;clearInterval(r.timer);r.peer?.destroy();
+  duel=null;stopDuelNetwork(r);
   connectDuel(asHost,nextCode,mode,nextPool,nextRetry)
  }
  function nextPool(){
@@ -750,7 +853,8 @@ async function connectDuel(host,code,mode='fresh',pool=0,retry=0){
  r.nextPool=nextPool;
  r.timer=setInterval(()=>{
   const t=performance.now();if(r!==duel)return;
-  if(r.phase==='link'&&t-r.since>16500){
+  if(!host&&r.phase==='link'&&r.line?.open)sendDuel(['join',protocol]);
+  if(r.phase==='link'&&t-r.since>(!host&&r.line&&!r.line.open&&retry<3?6000:16500)){
    if(!host&&r.line)return retryRoom();
    return fail('联机服务连接超时，请重试。')
   }
@@ -763,12 +867,13 @@ async function connectDuel(host,code,mode='fresh',pool=0,retry=0){
  },1500);
  try{
   await peerLibrary();if(duel!==r)return;
-  const peer=r.peer=new Peer(prefix+(host?code:'g'+random().toString(36)+random().toString(36)),{
+  const settings=r.settings={
    secure:true,debug:0,config:{sdpSemantics:'unified-plan',iceServers:[
     {urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302']},
     ...(window.peerjs.util.defaultConfig.iceServers).filter(s=>String(s.urls).includes('turn:'))
    ]}
-  });
+  };
+  const peer=r.peer=new Peer(prefix+(host?code:'g'+random().toString(36)+random().toString(36)),settings);
   peer.on('error',e=>{
    if(duel!==r)return;
    if(r.phase==='link'){
@@ -777,7 +882,9 @@ async function connectDuel(host,code,mode='fresh',pool=0,retry=0){
      if(retry<2)return reconnect(true,null,pool,retry+1)
     }
     if(!host&&e.type==='peer-unavailable'){
-     if(retry===0)return reconnect(true,code,pool,1);
+     if(via)return retryRoom();
+     if(!quick&&retry===0)return reconnect(true,code,pool,1);
+     if(retry<2)return retryRoom();
      return fail('房间已离线，请重新进入。')
     }
     if(!host&&r.line)return retryRoom();
@@ -791,14 +898,14 @@ async function connectDuel(host,code,mode='fresh',pool=0,retry=0){
    if(r.phase==='lobby')linkStatus('正在重新连接房间…');
    try{peer.reconnect()}catch{}
   });
-  function bind(line){
-   const p={line,last:performance.now()};if(!host)r.server=p;
+  function bind(line,parent=null){
+   const p={line,parent,last:performance.now()};if(!host)r.server=p;
    if(host&&r.phase==='lobby'&&r.slots.length<3)linkStatus('有车手正在加入，正在建立连接…');
    if(!host)r.since=performance.now();
    if(!host)r.line=line;
    const expiry=setTimeout(()=>{if(!p.joined)p.leave()},19000);
    p.leave=()=>{
-    if(p.gone)return;p.gone=true;clearTimeout(expiry);line.close();
+    if(p.gone)return;p.gone=true;clearTimeout(expiry);p.child?.leave();line.close();
     if(r!==duel)return;
     if(!host&&r.phase==='link')return retryRoom();
     if(host&&!p.joined&&!p.rejected&&r.phase==='lobby'&&r.slots.length<3)
@@ -812,15 +919,22 @@ async function connectDuel(host,code,mode='fresh',pool=0,retry=0){
    line.on('open',()=>{if(r!==duel)return p.leave();p.last=performance.now();if(!host)sendDuel(['join',protocol])});
    line.on('data',m=>{
     if(r!==duel||p.gone||!Array.isArray(m))return;p.last=performance.now();
+    if(m[0]==='bye')return p.leave();
+    if(host&&p.joined&&m[0]==='join'){
+     if(r.phase==='lobby')announceDrivers(r);
+     return
+    }
     if(host&&!p.joined){
      if(m[0]!=='join'||p.rejected)return;
      const err=m[1]!==protocol?'版本不同，请刷新游戏。':r.phase!=='lobby'?'比赛已开始，请等待下一局。':r.slots.length>=3?'房间已满，最多 3 人。':'';
      if(err){p.rejected=true;sendDuel(['reject',err],line);setTimeout(p.leave,800);return}
      p.joined=true;clearTimeout(expiry);r.links.push(p);r.slots.push(emptySeat());linkStatus('');announceDrivers(r);return
     }
-    try{duelMessage(r,m,p);if(!host&&r.phase!=='link'){p.joined=true;clearTimeout(expiry)}}catch{p.leave()}
+    try{if(relayMessage(r,p,m,bind))return;
+     duelMessage(r,m,p);if(!host&&r.phase!=='link'){p.joined=true;clearTimeout(expiry)}}catch{p.leave()}
    });
-   line.on('close',p.leave);line.on('error',p.leave)
+   line.on('close',p.leave);line.on('error',p.leave);
+   return p
   }
   peer.on('connection',line=>{if(host)bind(line);else line.close()});
   peer.on('open',()=>{
@@ -828,13 +942,14 @@ async function connectDuel(host,code,mode='fresh',pool=0,retry=0){
    if(r.phase==='lobby'){linkStatus('');return}
    if(r.phase!=='link'||r.line)return;
    if(host){r.phase='lobby';if(!quick)save('room',code);lobby()}
-   else bind(peer.connect(prefix+code,{serialization:'json',reliable:true}))
+   else bind(peer.connect(via?r.helperID:prefix+code,{serialization:'json',reliable:true}))
   })
  }catch{fail('暂时无法开启联机，请检查网络和浏览器。')}
 }
 // Only the host advances physics. Seat numbers come from the connection, never from a command.
 function beginDuel(){
  const r=duel;
+ if(!r.helper?.path)stopHelper(r);
  r.drivers=r.slots.map(()=>({input:0,wheel:0,fuel:1,draft:0,lastInput:0}));
  Object.assign(r,{phase:'play',seenSkims:0,lastScene:null,frame:null,next:0,lastKey:null,nextKey:0,wantDraft:false,peerDraft:false});
  room.close();start();me=cars[r.seat]
@@ -854,6 +969,8 @@ function duelMessage(r,m,p){
    if(r.phase==='link'&&r.mode!=='public')save('room',r.code);
    if(r.phase!=='lobby')returnRoom(r);
    course=k;lengthM=tracks[k].len;r.seat=seat;r.slots=slots;r.denied=m[5]===true;
+   r.routed=m[7]===true;
+   updateHelper(r,m[6]===true&&slots.length===2&&seat===1);
    if(validDriver(slots[seat].id)&&pick!==slots[seat].id)choose(slots[seat].id);
    lobby();return
   }
