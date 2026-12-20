@@ -57,7 +57,7 @@ const ink='#162c48',cream='#fff9e6',sun='#ffda3a',white='#fff';
 const clamp=(v,a,b)=>max(a,min(b,v)),mix=(a,b,t)=>a+(b-a)*t,mod=(v,n)=>(v%n+n)%n;
 let W,H,D,port,T=0,U=1,X=0,Y=0,R,B,scene='menu',pick=0,help=false,sound=true,choosing=0,blink=0;
 const animals=[
- ['大象','阿吨','#ff5149','#bc283c','#ff9680','#ffb8a5',"高压水炮","水炮横扫前方48米，水花凝成冰面，让对手打滑。",11,"#56dcff"],
+ ['大象','阿吨','#ff5149','#bc283c','#ff9680','#ffb8a5',"高压水炮","水炮横扫前方48米，冲开对手、草球和香蕉皮。",11,"#56dcff"],
  ['松鼠','栗栗','#26d6b0','#05868e','#89ffe0','#9af1cb',"松果炸弹","追踪前车，爆炸让周围对手腾空翻转。",7,"#ffb268"],
  ['兔子','跳跳','#ffbc24','#e3731f','#ffec86','#ffe19a',"震地跳","自动连跳三次，最后砸地震飞14米内的对手。",10,"#ffadc7"],
  ['企鹅','冰仔','#4da7ff','#3853b3','#a6ecff','#acddff',"冰冻","滑行铺冰2秒，靠近时冰冻12米内对手1.2秒。",9,"#89ebff"],
@@ -538,7 +538,7 @@ room.innerHTML=`<style>
  #duel-room .duel-drivers button{min-height:42px}
  #duel-room .confirm{height:36px}
 }
-</style><button id="duel-close" aria-label="关闭房间">×</button><h2><em>多人PVP</em> <span style="font:600 12px system-ui;color:#a9c4df">联机 04</span></h2><section></section>`;
+</style><button id="duel-close" aria-label="关闭房间">×</button><h2><em>多人PVP</em> <span style="font:600 12px system-ui;color:#a9c4df">联机 05</span></h2><section></section>`;
 document.body.append(room);
 const pane=room.querySelector('section');
 function closeDuel(){
@@ -592,7 +592,7 @@ function skillInfo(id,role){
  const a=animals[id];
  return '<div><b>'+role+' · '+a[6]+' '+a[8]+'秒</b><span>'+a[7]+(id===5?'':' <strong class="perk">命中加速'+hitBoost[hitType[id]]+'秒</strong>')+'</span></div>'
 }
-const protocol='racing8',emptySeat=()=>({id:null,ready:false});
+const protocol='racing9',emptySeat=()=>({id:null,ready:false});
 const validDriver=i=>Number.isInteger(i)&&i>=0&&i<animals.length;
 function sendDuel(msg,to){
  const r=duel;if(!r||r.left)return;
@@ -1105,7 +1105,7 @@ function otherDrivers(dt){
 const carFields='d x v vx bump air duration peak boost jumps finish nitros slam zap flip knock flat rebound cool uses hits ice spin immune roll ball ricochet jet splash washed land stun rings streak bestRun shock cheer chain shove kickD kickX orb blow perfect drops fall recovery push slideDir stunt skims tricks gates loot shield turbo hitMask transfer'.split(' ');
 carFields.push('touchdown','caught','sparkAt','sparkId');
 const powerFields='x z age life speed x0 z0 y0 time hit'.split(' ');
-const powerNames=['burst','wave','ice','banana','acorn','waterball','bolt','slick','frostTrail'];
+const powerNames=['burst','wave','ice','banana','acorn','waterball','bolt','frostTrail'];
 carFields.push('skid','launchAt','launchEnd','hopStep','glide','froze','peels','peelDelay');
 const packDuel=(obj,fields)=>fields.map(k=>k==='finish'?obj.finish:Math.round((+obj[k]||0)*10000)/10000);
 function unpackDuel(obj,values,fields){
@@ -1317,7 +1317,7 @@ function hammerPose(o,t){
  return {angle,x:7.72*sin(angle),y:9.62-7.72*cos(angle)}
 }
 // Fixed course stations ensure both drivers face the same openings.
-// A row is available once per racer. Opponents cannot empty a whole row before the player arrives.
+// Chest rows use the replicated got bits for left, centre and right, not driver IDs.
 const chestRows=[[54,[1,2,1]],[507,[2,1,2]],[1138,[1,2,2]],[1712,[2,1,1]],[2232,[1,1,2]],[2654,[2,2,1]],[3632,[1,2,1]]];
 const lootName=['','超级无敌护盾','超级加速'];
 function lootSound(id,used){
@@ -1340,12 +1340,24 @@ function useLoot(a){
  else{a.turbo=3;a.v=max(a.v,cruise+24)}
  if(a===me)lootSound(id,true)
 }
-function collectChest(a,o){
+const chestClaims=[];
+function claimChest(a,o,old,oldX){
  if(a.loot||a.air||a.fall||disabled(a))return;
- const lane=Math.round(a.x/.67)+1;
- if(lane<0||lane>2)return;
- a.loot=o.layout[lane];a.lootAt=elapsed;
- if(a===me)lootSound(a.loot,false)
+ const t=(o.z-old)/(a.d-old),x=mix(oldX,a.x,t);
+ const lane=Math.round(x/.67)+1;
+ if(lane<0||lane>=o.layout.length||o.got&(1<<lane))return;
+ chestClaims.push({a,o,lane,t,offset:abs(x-(lane-1)*.67),tie:Math.random()})
+}
+function awardChests(){
+ // Resolve crossings inside one physics step by arrival, independent of seat order.
+ chestClaims.sort((a,b)=>a.t-b.t||a.offset-b.offset||a.tie-b.tie);
+ for(const {a,o,lane} of chestClaims){
+  if(a.loot||o.got&(1<<lane))continue;
+  o.got|=1<<lane;
+  a.loot=o.layout[lane];a.lootAt=elapsed;
+  if(a===me)lootSound(a.loot,false)
+ }
+ chestClaims.length=0
 }
 // Distances in metres. Each span has its own lateral profile, climb and landing.
 const fireJumps=[[224,102,14,-1,null],[1000,122,18,1,.18],[1510,152,26,-1,-.28],[1900,106,14,1,.29],[2820,136,20,-1,-.32],[3410,182,31,1,.34]].map(([z,len,h,side,arch])=>({z,len,h,arch,side,end:z+len,lane:-side*.55,wind:0}));
@@ -1481,7 +1493,7 @@ function firePass(a,o){
 }
 function fireTip(){
  const row=items.find(o=>o.type==='chests'&&o.z>me.d&&o.z-me.d<42);
- if(row&&!me.loot)return row.layout.map(n=>n===1?'盾':'速').join('    ·    ')+'   '+Math.ceil(row.z-me.d)+'m';
+ if(row&&!me.loot&&row.got!==7)return row.layout.map((n,i)=>row.got&(1<<i)?'空':n===1?'盾':'速').join('    ·    ')+'   '+Math.ceil(row.z-me.d)+'m';
  const fork=splitAt(me.d);
  if(fork){
   if(me.transfer)return '错过金垫 · 滑入蓝桥';
@@ -1634,7 +1646,7 @@ function usePower(a){
 
 
  }
- else if(id===0){a.jet=jetTime;a.washed=0;a.frostCast=false}
+ else if(id===0){a.jet=jetTime;a.washed=0}
  else if(id===6){a.peels=0;bananaKick(a)}
  else effects.push({low:a.low,owner:a,type:'acorn',x:a.x,z:a.d+2.45,life:1.85,age:0,speed:106});
  raceCue(a);
@@ -1759,12 +1771,6 @@ const jetTime=1.56,jetLength=48;
 const jetWidth=d=>1.92+.14*d;
 function waterSweep(a){
  const range=jetLength*min(1,(jetTime-a.jet)*3.8);
- if(!a.frostCast&&range>=jetLength){
-  a.frostCast=true;
-  const z=a.d+range-5;
-  if(!gapAt(z)&&!splitAt(z)&&!splitAt(a.d)&&z<lengthM-9)
-   effects.push({type:'slick',owner:a,z,x:a.x,low:null,life:3.8,age:0,hit:0})
- }
  const within=(z,x,r)=>z>a.d&&z-a.d<range+r&&abs(x-a.x)*6.55<jetWidth(z-a.d)+r;
  for(const b of cars)if(sameDeck(a,b)&&within(b.d,b.x,1.13))impact(b,a,'water');
  for(const o of items)if(o.type==='hay'&&!o.cleared&&within(o.z,o.x,1.92)){
@@ -1832,16 +1838,6 @@ function powerStep(dt){
        (o.owner.trailHits&(1<<b.slot))||abs(o.z-b.d)>4.6||abs(o.x-b.x)>.32)continue;
     o.owner.trailHits|=1<<b.slot;b.skid=.65;b.v*=.82;b.sparkId=3;b.sparkAt=elapsed;
     if(b===me)tone(640,.27,'sine',.09,165)
-   }
-   continue
-  }
-  if(o.type==='slick'){
-   o.age+=dt;o.life-=dt;
-   if(o.age>.35)for(const b of cars){
-    if(b===o.owner||b.finish||b.air||!sameDeck(o,b)||abs(b.d-o.z)>5||abs(b.x-o.x)>.39||
-       (o.hit&(1<<b.slot))||disabled(b)||guarded(b))continue;
-    o.hit|=1<<b.slot;b.skid=.72;b.v*=.77;b.sparkId=3;b.sparkAt=elapsed;
-    celebrate(o.owner);if(b===me){say('冰面打滑！',.72);tone(580,.26,'triangle',.06,180)}
    }
    continue
   }
@@ -2267,6 +2263,7 @@ function advance(dt){
  if(a.flip)steer=0;
  if(a.skid&&!a.air)response=3.2;
  if(!a.ball||!a.ricochet||a.flight)a.vx=mix(a.vx,steer,min(1,dt*response));
+ const oldX=a.x;
  a.x=clamp(a.x+a.vx*dt,-1,1);
  if(a.ball&&!a.air&&abs(a.x)>=1&&a.vx*a.x>0){
   a.vx=-Math.sign(a.x)*2.9;a.ricochet=.21;
@@ -2361,7 +2358,7 @@ function advance(dt){
   continue
  }
  if(o.type==='chests'){
-  if(old<o.z&&a.d>=o.z&&!(o.got&(1<<a.slot))){o.got|=1<<a.slot;collectChest(a,o)}
+  if(old<o.z&&a.d>=o.z)claimChest(a,o,old,oldX);
   continue
  }
  if(o.type==='jaw'||o.type==='rail'){
@@ -2470,6 +2467,7 @@ function advance(dt){
  }
  if(a.d>=lengthM){a.peels=a.glide=a.chain=0;a.slam=false;a.finish=elapsed-(a.d-lengthM)/max(a.v,run/dt,.1);a.ball=a.ricochet=0;a.d=lengthM}
  }
+ if(chestClaims.length)awardChests();
  for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++){let a=cars[i],b=cars[j];if(a.ice||b.ice||a.stun||b.stun||a.orb||b.orb||!sameDeck(a,b)||a.finish||b.finish||a.air||b.air||a.flip||b.flip||a.spin||b.spin||a.flat||b.flat||a.block||b.block||abs(a.d-b.d)>3.4)continue;let dif=a.x-b.x,space=(a.id===1||b.id===1)?.328:.39;
  if((a.ball||b.ball)&&abs(dif)<.43){
   const roller=a.ball?a:b,victim=a.ball?b:a;
@@ -4454,17 +4452,6 @@ function renderPower(o){
   }
   pop();return
  }
- if(o.type==='slick'){
-  const k=min(1,o.life*4,o.age*3+.1);
-  anchor(o.z,o.x*6.55,.07);
-  put(disc,o.age<.35?'#248ffc':'#77d8fa',0,0,0,2.01*k,.028,5.1*k);
-  put(signalRing,'#d8ffff',0,.042,0,2*k,5*k,1.9,PI/2);
-  for(let n=0;n<6;n++){
-   group(0,.052,0,n*PI/3);lit(white,0,0,.67*k,.08,.03,1.37*k);
-   for(let s of [-1,1])lit(white,s*.19*k,.01,.81*k,.06,.03,.54*k,0,s*.81);pop()
-  }
-  pop();return
- }
  if(o.type==='ice'||o.type==='burst'&&o.time===1){
   anchor(o.z,o.x*6.55,.1);
   if(o.type==='ice'){
@@ -4808,8 +4795,8 @@ const shieldBadge=(()=>{
  return batch(new THREE.ExtrudeGeometry(shape,{depth:.04,bevelEnabled:false}),36,plain)
 })();
 function chestRow(o){
- if(o.got&(1<<me.slot))return;
  for(let i=0;i<3;i++){
+  if(o.got&(1<<i))continue;
   const x=(i-1)*4.39,shield=o.layout[i]===1,col=shield?'#1aeaff':'#ff9a11',base=shield?'#174fc4':'#cd3d10';
   contact(x,0,3.6,2.74);
   put(tracer,col,x,.082,0,1.64,1.25,2.2,PI/2);
