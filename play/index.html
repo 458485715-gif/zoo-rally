@@ -58,14 +58,14 @@ const clamp=(v,a,b)=>max(a,min(b,v)),mix=(a,b,t)=>a+(b-a)*t,mod=(v,n)=>(v%n+n)%n
 let W,H,D,port,T=0,U=1,X=0,Y=0,R,B,scene='menu',pick=0,help=false,sound=true,choosing=0,blink=0;
 const animals=[
  ['大象','阿吨','#ff5149','#bc283c','#ff9680','#ffb8a5',"高压水炮","水炮横扫前方48米，冲开对手、草球和香蕉皮。",11,"#56dcff"],
- ['松鼠','栗栗','#26d6b0','#05868e','#89ffe0','#9af1cb',"松果炸弹","锁定前方150米内的车，爆炸震飞周围5.5米内对手。",7,"#ffb268"],
- ['兔子','跳跳','#ffbc24','#e3731f','#ffec86','#ffe19a',"震地跳","自动连跳三次，最后砸地震飞14米内的对手。",10,"#ffadc7"],
- ['企鹅','冰仔','#4da7ff','#3853b3','#a6ecff','#acddff',"冰冻","滑行铺冰2秒，靠近时冰冻12米内对手1.2秒。",9,"#89ebff"],
- ['电鳗','闪闪','#3688ff','#183b9a','#73dcff','#abeeff','连锁闪电','电击前方100米内的车，连锁18米内另一辆，减速1.35秒。',9,'#ffe071'],
+ ['松鼠','栗栗','#26d6b0','#05868e','#89ffe0','#9af1cb',"松果炸弹","锁定前方150米内的车，可追空中目标，爆炸波及5.5米。",7,"#ffb268"],
+ ['兔子','跳跳','#ffbc24','#e3731f','#ffec86','#ffe19a',"震地跳","三连跳躲贴地攻击，落地震飞14米内的地面车手。",10,"#ffadc7"],
+ ['企鹅','冰仔','#4da7ff','#3853b3','#a6ecff','#acddff',"冰冻","滑行铺冰2秒，冻住12米内的地面车手1.2秒。",9,"#89ebff"],
+ ['电鳗','闪闪','#3688ff','#183b9a','#73dcff','#abeeff','连锁闪电','电击前方100米内地面或空中车手，连锁18米，减速1.35秒。',9,'#ffe071'],
  ['仓鼠','团团','#ab70e7','#643aa7','#e3bcff','#d6bdff',"飞轮","跑动飞轮，紫烟护体2.4秒，提速为氮气的1.5倍。",11,"#d0afff"],
  ['猴子','皮皮','#ff487f','#94194b','#ff8ba1','#ffd2ae',"香蕉皮","连扔三次香蕉皮，越冲越快，变道可封路。",10,"#ffdc47"],
  ['刺猬','刺刺','#cfe942','#748f0b','#ebff95','#ddf4a3','刺球冲锋','旋转冲刺2.6秒，碰墙反弹，连撞变色，每车限撞一次。',8,'#ffe47b'],
- ['羊驼','咘咘','#70edfa','#177b98','#cffaff','#f8e9bf','水泡弹','追击前方130米内的车，让它原地悬停1.5秒。',10,'#81efff'],
+ ['羊驼','咘咘','#70edfa','#177b98','#cffaff','#f8e9bf','水泡弹','追击前方130米内地面或空中车手，悬停1.5秒。',10,'#81efff'],
  ['猛牛','轰轰','#fc7035','#9a3222','#ffbf5e','#ffe6c7','甩铁链','冲锋甩链两圈，击退近车、反弹松果、击破水泡。',11,'#ffab55']
 ];
 let storeGet=(k,d)=>{try{return localStorage.getItem('zoo-'+k)??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem('zoo-'+k,v)}catch{}};
@@ -290,10 +290,9 @@ function initRaceAudio(){
  let rnd=10427;
  for(let j=0;j<samples.length;j++){rnd=Math.imul(rnd,16807)>>>0;samples[j]=rnd/2147483648-1}
 }
-function raceCue(source,victim=null){
+function raceCue(source,victim=null,id=source.id){
  if(!sound||!audio||document.hidden||scene!=='race')return;
  const hit=!!victim,near=victim||source,own=source===me,ouch=victim===me;
- const id=source.id;
  const strength=own||ouch?1:duel?.64:.14+.38*clamp(1-abs(near.d-me.d)/64,0,1);
  initRaceAudio();
  const now=audio.currentTime;
@@ -579,7 +578,7 @@ room.innerHTML=`<style>
 #duel-room[data-turn="1"] .versus,#duel-room[data-turn="1"] .tip,#duel-room[data-turn="1"] .course{margin:4px 0}
 #duel-room[data-turn="-1"] .ways{grid-template-columns:1fr}
 #duel-room[data-turn="-1"] .course{position:static}
-</style><button id="duel-close" aria-label="关闭房间">×</button><h2><em>多人PVP</em> <span style="font:600 12px system-ui;color:#a9c4df">联机 07</span></h2><section></section>`;
+</style><button id="duel-close" aria-label="关闭房间">×</button><h2><em>多人PVP</em> <span style="font:600 12px system-ui;color:#a9c4df">联机 08</span></h2><section></section>`;
 document.body.append(room);
 const pane=room.querySelector('section');
 function closeDuel(){
@@ -838,7 +837,7 @@ async function connectDuel(host,code,mode='fresh',pool=0,retry=0){
   if(duel!==r||r.phase!=='link')return;
   if(retry<2)return reconnect(false,code,pool,2);
   if(via)return reconnect(false,code,pool,3);
-  fail('无法连接房主和房内车手。请让房主保持游戏在前台，确认大家已刷新至联机 07。')
+  fail('无法连接房主和房内车手。请让房主保持游戏在前台，确认大家已刷新至联机 08。')
  }
  if(!host)linkStatus((quick?'匹配到车手':'正在加入房间 '+code)+(via?'，尝试由房内车手转接…':retry?'，正在重试…':'…'));
  function reconnect(asHost,nextCode,nextPool,nextRetry){
@@ -951,7 +950,7 @@ function beginDuel(){
  const r=duel;
  if(!r.helper?.path)stopHelper(r);
  r.drivers=r.slots.map(()=>({input:0,wheel:0,fuel:1,draft:0,lastInput:0}));
- Object.assign(r,{phase:'play',seenSkims:0,lastScene:null,frame:null,next:0,lastKey:null,nextKey:0,wantDraft:false,peerDraft:false});
+ Object.assign(r,{phase:'play',seenSkims:0,strikes:[],strikeNo:0,lastScene:null,frame:null,next:0,lastKey:null,nextKey:0,wantDraft:false,peerDraft:false});
  room.close();start();me=cars[r.seat]
 }
 function duelMessage(r,m,p){
@@ -980,7 +979,7 @@ function duelMessage(r,m,p){
   if(r.phase!=='play')return;
   if(op==='askDraft'){r.peerDraft=true;redrawUI=true}
   if(op==='state')applyDuelFrame(r,m);
-  if(op==='miss')say(lockRange[pick]&&!lockTargets(me).length?noLock(pick):'暂时无法释放，换个时机',.9);
+  if(op==='miss'&&!disabled(me))say(me.air&&pick!==2&&pick!==4?'落地后再使用':lockRange[pick]&&!lockTargets(me).length?noLock(pick):'暂时无法释放，换个时机',.9);
   return
  }
  const seat=r.links.indexOf(p)+1;if(!seat)return;
@@ -1287,7 +1286,7 @@ function syncDuel(){
   if(scene==='race'&&line.dataChannel?.bufferedAmount>8192)return;
   const d=r.drivers[i+1];
   const road=items.map(o=>[o.got,Math.round(o.x*1000)/1000,o.cleared||0,(o.type==='meteor'?o.lockTime:o.guestTripped?.[i+1])||0]);
-  sendDuel(['state',scene,count,elapsed,d.fuel,d.draft,vehicles,road,powers],line)
+  sendDuel(['state',scene,count,elapsed,d.fuel,d.draft,vehicles,road,powers,r.strikes],line)
  });
  for(const a of cars)a.hitMask=0;
 
@@ -1300,7 +1299,8 @@ function applyDuelFrame(r,m){
  const gaps=course===4?riftRoutes:jumpsForTrack(),gap=i=>Number.isInteger(i)?gaps[i]||null:null;
  const old=scene,before=Math.ceil(count),nitros=me.nitros,disabledBefore=disabled(me);
  const heard=cars.map(a=>[a.uses,a.hits,a.cheer,a.hopStep||0,a.peels||0]);
- const prevLoot=me.loot,prevCatch=me.caught;
+ const prevLoot=me.loot,prevCatch=me.caught,prevSkid=me.skid;
+ const strikes=Array.isArray(m[9])?m[9]:null;
  if(scene!==state){releaseControls();redrawUI=true;r.wantDraft=r.peerDraft=false}
  scene=state;count=t;elapsed=e;bottle=f;draft=d;
  r.frame=performance.now();
@@ -1317,7 +1317,6 @@ function applyDuelFrame(r,m){
  if(state==='count'&&before!==Math.ceil(count))tone(440,.24,'triangle',.13);
  if(old==='count'&&scene==='race'){tone(880,.24,'triangle',.13);say('出发！',.88)}
  if(old!=='end'&&scene==='end'){spray(90,true);chime(9)}
- if(scene==='race'&&prevLoot!==me.loot)lootSound(me.loot||prevLoot,!me.loot);
  if(state==='race'&&me.skims>r.seenSkims){spray(10);chime(6);say('擦身加速！ × '+me.skims,1)}
  r.seenSkims=me.skims;
  // Counters survive frame coalescing and do not replay sounds on repeated packets.
@@ -1329,13 +1328,28 @@ function applyDuelFrame(r,m){
    if(a.peels>1&&a.peels>peel)peelCue(a.peels)
   }
   if(a.uses>uses){raceCue(a);if(a===me)say(skillPhase(a)||animals[pick][6]+'！')}
-  if(a.hits>hits){
-   const hitMe=a.hitMask&(1<<r.seat);
-   raceCue(a,hitMe?me:cars.find(b=>a.hitMask&(1<<b.slot))||cars.find(b=>b!==a));
-   if(a===me&&a.id===7)ramCue(a);else if(a===me)say('命中对手 · 加速！');else if(hitMe){struck=true;flash=.27;say('被'+animals[a.id][6]+'击中！')}
+  if(!strikes&&a.hits>hits){
+   // A previous host only sends the seat mask. Never guess the victim.
+   for(const b of cars)if(a.hitMask&(1<<b.slot)){
+    hitFeedback(a,b,a.id,false);
+    if(b===me)struck=true
+   }
   }
   if(a.id===5&&a.roll&&a.cheer>cheer)raceCue(a,a)
  });
+ // Repeated snapshots carry a short ordered history, so skipping a state
+ // cannot redirect a hit to another driver or play it twice.
+ if(strikes)for(const event of strikes){
+  if(!Array.isArray(event))continue;
+  const [seq,from,to,id,reward]=event;
+  if(!Number.isSafeInteger(seq)||seq<=r.strikeNo||!validDriver(id)||!Number.isInteger(from)||!Number.isInteger(to)||!cars[from]||!cars[to])continue;
+  r.strikeNo=seq;
+  if(event[5]===1){parryFeedback(cars[from],cars[to],id);continue}
+  hitFeedback(cars[from],cars[to],id,reward===1);
+  if(cars[to]===me)struck=true
+ }
+ if(scene==='race'&&prevLoot!==me.loot)lootSound(me.loot||prevLoot,!me.loot);
+ if(me.skid>0&&!prevSkid)tone(640,.27,'sine',.09,165);
  if(prevCatch!==2&&me.caught===2){spray(12);chime(8);say('漂亮落地！免费加速 0.8 秒',.8)}
  if(nitros<me.nitros){tone(114,.75,'triangle',.122,844);spray(22);say('涡轮全开！')}
  if(!struck&&!disabledBefore&&disabled(me)){flash=.3;tone(180,.3,'triangle',.1,50)}
@@ -1490,6 +1504,7 @@ const chestRows=[[54,[1,2,1]],[507,[2,1,2]],[1138,[1,2,2]],[1712,[2,1,1]],[2232,
 const lootName=['','超级无敌护盾','超级加速'];
 function lootSound(id,used){
  if(!used){chime(id===1?5:9);return}
+ if(id===1){flash=0;say('无敌护盾已开启',.85)}
  tone(id===1?780:115,id===1?.55:.85,id===1?'sine':'triangle',.125,id===1?1510:1030);spray(9)
 }
 function useLoot(a){
@@ -1502,7 +1517,8 @@ function useLoot(a){
   if(a.knock&&!a.flight&&!a.fall){a.air=0;a.land=.35}
   if(a.shove||a.push||a.bump||disabled(a))a.vx=0;
   a.ice=a.spin=a.stun=a.orb=a.flip=a.knock=a.flat=a.rebound=0;
-  a.zap=a.bump=a.splash=a.shock=a.push=a.shove=a.kickD=a.kickX=0;
+  a.skid=a.zap=a.bump=a.splash=a.shock=a.push=a.shove=a.kickD=a.kickX=0;
+  a.sparkAt=a.touchdown=a.caught=0;
   a.block=null;a.shield=5;a.v=max(a.v,cruise)
  }
  else{a.turbo=3;a.v=max(a.v,cruise+24)}
@@ -1722,7 +1738,14 @@ const hitType=['water','acorn','quake','ice','bolt',null,'banana','ram','waterba
 const hitBoost={water:2.4,acorn:1.1,quake:2.5,ice:.9,bolt:1.9,banana:1.2,ram:.9,waterball:1.8,chain:2.7};
 const flipTime=1.22,iceTime=1.2,iceRadius=12,zapTime=1.35,ballTime=2.6,quakeRadius=14,blastRadius=5.5;
 const lockRange={1:150,4:100,8:130};
-const targetable=(a,b)=>b&&b!==a&&sameDeck(a,b)&&!b.finish&&!b.air&&!b.fall&&!b.transfer&&!disabled(b)&&!guarded(b);
+// Keep the lock marker, homing, and damage on the same rules, even in mid-jump.
+const reachesAir=type=>type==='acorn'||type==='bolt'||type==='waterball';
+const reachable=(b,type)=>b&&!b.finish&&!b.fall&&!b.transfer&&!disabled(b)&&(!b.air||reachesAir(type));
+const targetable=(a,b)=>b!==a&&reachable(b,a.type||hitType[a.id])&&sameDeck(a,b)&&!guarded(b);
+function combatGap(a,b){
+ const fork=splitAt(a.d),width=fork?deck(a.d,fork,a.low)[2]-2.3:6.55;
+ return Math.hypot((a.x-b.x)*width,a.d-b.d,lift(a)-lift(b))
+}
 const noLock=id=>'前方'+lockRange[id]+'米内无目标';
 const flipAngle=a=>-TAU*(1-a.flip/flipTime);
 const chainExtend=.16,chainLap=.91,chainTime=2*(chainLap+chainExtend),chainReach=11;
@@ -1757,12 +1780,13 @@ function floatHeight(t){
 }
 function jumpLift(a){
  const t=1-clamp(a.air/a.duration,0,1);
- if(!a.slam||a.hopStep!==3||a.launchEnd)return sin(PI*t)*a.peak;
+ if((!a.slam&&!a.flip)||a.hopStep!==3||a.launchEnd)return sin(PI*t)*a.peak;
  // Hang briefly at the apex, then accelerate into the impact.
  return a.peak*(t<.51?sin(PI*.5*t/.51):t<.65?1:1-((t-.65)/.35)**2)
 }
 const lift=a=>floatHeight(a.orb)+(a.flip?6.1*4*(a.flip/flipTime)*(1-a.flip/flipTime):0)+(a.air>0?(a.flight?4*a.peak*a.air*(1-a.air):jumpLift(a)):0);
 function jump(a,duration,peak,g=null){
+ if(!a.slam)a.hopStep=0;
  a.flight=g;a.air=a.duration=g?1:duration;a.peak=peak;a.jumps++;a.boost=max(a.boost,g?1.92:a.slam?0:1.18);
  if(a===me){if(!a.slam)tone(190,.43,'triangle',.13,1040);if(!g&&!a.slam)say(a.id===2?'兔兔超级跳！':'跳台飞跃！',.75)}
 }
@@ -1775,7 +1799,7 @@ function guarded(a){
  return false
 }
 function inFrost(a,b){
- if(b===a||!sameDeck(a,b)||b.finish||b.air||b.flight||disabled(b)||guarded(b))return false;
+ if(b===a||!sameDeck(a,b)||b.flight||!reachable(b,'ice')||guarded(b))return false;
  const fork=splitAt(a.d),width=fork?deck(a.d,fork,a.low)[2]-2.3:6.55;
  return Math.hypot((a.x-b.x)*width,a.d-b.d)<=iceRadius
 }
@@ -1786,8 +1810,7 @@ function lockTargets(a){
  for(const b of cars)if(b.d>a.d&&b.d-a.d<=range&&(!first||b.d<first.d)&&targetable(a,b))first=b;
  if(!first)return [];
  if(a.id!==4)return [first];
- const fork=splitAt(first.d),width=fork?deck(first.d,fork,first.low)[2]-2.3:6.55;
- const gap=b=>Math.hypot((first.x-b.x)*width,first.d-b.d);
+ const gap=b=>combatGap(first,b);
  const second=cars.filter(b=>b!==first&&targetable(a,b)&&sameDeck(first,b)&&gap(b)<=18).sort((b,c)=>gap(b)-gap(c))[0];
  return second?[first,second]:[first]
 }
@@ -1795,12 +1818,13 @@ function usePower(a){
  if(duel&&!duel.host&&a===me){if(scene==='race'&&!me.finish&&!me.cool)sendDuel(['skill']);return false}
  if(scene!=='race'||a.finish||a.cool>0||disabled(a))return false;
  const id=a.id,info=animals[id];
- if(a.fall)return false;
+ if(a.fall||a.transfer)return false;
  if(a.air>0&&id!==4&&id!==2){if(a===me)say('落地后再使用');return false}
  const targets=lockRange[id]?lockTargets(a):null;
  if(targets&&!targets.length){if(a===me)say(noLock(id),.9);return false}
  // Ice is armed for the full glide until the first successful pulse.
  a.cool=info[8];a.uses++;
+ const beforeHits=a.hits;raceCue(a);
  if(id===2){
   a.slam=true;a.hopStep=0;
   if(!a.air)rabbitHop(a)
@@ -1835,9 +1859,8 @@ function usePower(a){
  }
  else if(id===0){a.jet=jetTime;a.washed=0}
  else if(id===6){a.peels=0;bananaKick(a)}
- else effects.push({low:a.low,owner:a,target:targets[0],type:'acorn',x:a.x,z:a.d+min(2.45,targets[0].d-a.d),life:2.4,age:0,speed:106,x0:targets[0].x,z0:a.d});
- raceCue(a);
- if(a===me)say(targets?.length===2?'连锁闪电 · 双命中！':skillPhase(a)||info[6]+'！',.88);
+ else effects.push({low:a.low,owner:a,target:targets[0],type:'acorn',x:a.x,z:a.d+min(2.45,targets[0].d-a.d),life:4.1,age:0,speed:106,x0:targets[0].x,z0:a.d});
+ if(a===me&&a.hits===beforeHits)say(skillPhase(a)||info[6]+'！',.88);
  return true
 }
 // Each cast can score several hits, but plays only one celebration.
@@ -1846,28 +1869,51 @@ function celebrate(a){
  if(a.cheered===a.uses||a.finish)return;
  a.cheered=a.uses;a.cheer=cheerSeconds;if(a.id===5&&a.roll){a.sparkAt=elapsed;a.sparkId=5;raceCue(a,a)}
 }
+function recordStrike(owner,victim,id,reward,parry=false){
+ if(!duel)return;
+ duel.strikes.push([++duel.strikeNo,owner.slot,victim.slot,id,+reward,+parry]);
+ if(duel.strikes.length>8)duel.strikes.shift()
+}
+function parryFeedback(bull,shooter,id){
+ if(bull!==me&&shooter!==me)return;
+ const nut=id===1;
+ say(bull===me?(nut?'铁链反弹松果！':'铁链击破水泡！'):(nut?'松果被打回来了！':'水泡被铁链击破！'));
+ chime(nut?10:9)
+}
+function hitFeedback(owner,victim,id,reward){
+ raceCue(owner,victim,id);
+ if(victim===me){
+  flash=.27;
+  say(['被水炮冲开了！','被松果炸飞了！','被兔子震飞了！','被冰冻了！','被闪电击中！','','香蕉皮！','被刺球撞飞！','被气球包住了！','铁链扫过！'][id])
+ }else if(owner===me){
+  if(id===7)ramCue(owner);
+  else say((id===0?'水炮冲开 '+owner.washed+' 辆车':'命中'+animals[victim.id][1])+(reward?' · 加速！':'！'))
+ }
+}
 function impact(a,owner,type){
- if(a===owner||a.finish||a.air||disabled(a))return false;
+ if(a===owner||!reachable(a,type))return false;
+ // A guard consumes a projectile without charging the attacker or broadcasting a hit.
  if(guarded(a)){if(a.roll)celebrate(a);return true;}
  if(type==='ram')owner.ramCount++;
- owner.hits++;if(duel)owner.hitMask=(owner.hitMask||0)|(1<<a.slot);raceCue(owner,a);
- if(owner.cheered!==owner.uses&&!owner.finish)
-  owner.boost=min(6.45,owner.boost+hitBoost[type]);
+ owner.hits++;
+ // Clearing scenery or parrying can trigger a cheer, but never spends a hit reward.
+ const rewarded=owner.paidCast!==owner.uses&&!owner.finish;
+ if(rewarded){
+  owner.paidCast=owner.uses;
+  owner.boost=min(6.45,owner.boost+hitBoost[hitType[owner.id]])
+ }
  celebrate(owner);a.boost=a.ball=a.ricochet=0;
  if(type==='waterball'){
   a.orb=trapTime;a.immune=trapTime+1.15;a.v=a.vx=a.push=a.jet=a.bump=a.zap=0;
   if(a===me)wheelVal=0;
-  
  }else if(type==='bolt'){
   a.zap=zapTime;a.immune=zapTime+.48;a.v*=.50;
  }else if(type==='ram'){
   a.knock=a.air=a.duration=.82;a.peak=3.75;a.v*=.46;a.vx=a.push=0;a.immune=1.48;
   if(a===me)wheelVal=0;
-  
  }else if(type==='acorn'){
-  a.flip=flipTime;a.immune=flipTime+.72;a.v*=.37;a.vx=a.push=0;
+  a.flip=flipTime;a.slam=false;a.immune=flipTime+.72;a.v*=.37;a.vx=a.push=0;
   if(a===me){wheelVal=0;}
-  
  }else if(type==='ice'||type==='banana'){
 
   if(type==='ice'){a.ice=iceTime;a.v=a.vx=a.push=a.jet=a.chain=a.shove=0;if(duel&&a!==me)duel.drivers[a.slot].wheel=0}
@@ -1889,14 +1935,18 @@ function impact(a,owner,type){
   }
   a.immune=1.78
  }
- if(a===me){flash=.27;say(({quake:'被兔子震飞了！',bolt:'被闪电击中！',ram:'被刺球撞飞！',waterball:'被气球包住了！',chain:'铁链扫过！',water:'被水炮冲开了！',acorn:'被松果炸飞了！',banana:'香蕉皮！',ice:'被冰冻了！'})[type])}
  if(type==='water')owner.washed++;
- a.sparkAt=elapsed;a.sparkId=owner.id;
- if(type==='acorn'||type==='ram'||type==='quake'){
-  a.touchdown=elapsed+(type==='acorn'?flipTime:a.knock);a.caught=0
+ // A reflected acorn scores for the bull but still sounds and looks like an explosion.
+ a.sparkAt=elapsed;a.sparkId=hitType.indexOf(type);
+ if(duel){
+  owner.hitMask=(owner.hitMask||0)|(1<<a.slot);
+  recordStrike(owner,a,a.sparkId,rewarded)
  }
- if(owner===me&&type==='ram')ramCue(owner);
- else if(owner===me){say(type==='water'?'水炮冲开 '+owner.washed+' 辆车！':'命中'+animals[a.id][1]+' · 加速！')}
+ hitFeedback(owner,a,a.sparkId,rewarded);
+ if(type==='acorn'||type==='ram'||type==='quake'){
+  // On a track jump the wheels may still be in the air after the spin.
+  a.touchdown=type==='acorn'&&(a.flight||a.launchEnd)?-1:elapsed+max(a.air,type==='acorn'?flipTime:a.knock);a.caught=0
+ }
  return true
 }
 // Only the host advances phases. All timing and speed values are independent of rank.
@@ -1906,7 +1956,7 @@ function peelCue(n){tone(490+n*110,.17,'triangle',.103,210);spray(6)}
 function rabbitHop(a){
  const n=a.hopStep++;
  jump(a,hopTimes[n],hopHeights[n]);
- a.v=max(a.v,cruise+10+n*4);
+ if(!a.zap)a.v=max(a.v,cruise+10+n*4);
  if(a===me&&n)hopCue(n)
 }
 function rabbitLand(a){
@@ -1933,7 +1983,7 @@ function skate(a){
  a.froze=1;
  effects.push({type:'ice',owner:a,low:a.low,z:a.d,x:a.x,age:0,life:.58});
  for(const b of near)impact(b,a,'ice');
- if(a===me)say('冰冻 '+near.length+' 辆车！',.9)
+ if(a===me)say('冰冻 '+near.length+' 辆车 · 加速！',.9)
 }
 function ramCue(a){
  const n=min(5,a.ramCount);
@@ -1977,6 +2027,13 @@ function waterSweep(a){
   o.life=0;celebrate(a);if(a===me)say('冲走陷阱！',.82)
  }
 }
+// y0 is the airborne offset sent with each projectile. Approach the target's
+// actual height before entering its collision volume, including after a rebound.
+function guideShot(o,b,dt){
+ const lead=abs(b.d-o.z)-2.4;
+ const step=lead<=0?1:min(1,abs(o.speed)*dt/lead);
+ o.y0=mix(o.y0||0,lift(b),step)
+}
 function powerStep(dt){
  for(const a of cars){
   if(a.finish)continue;
@@ -1984,7 +2041,7 @@ function powerStep(dt){
   if(a.tow)a.tow=a.boost>0?max(0,a.tow-dt):0;
   if(a.stun>0&&a.stun<=dt)a.v=8;
   if(a.ice>0&&a.ice<=dt+1e-9){a.ice=0;a.v=10;effects.push({type:'burst',low:a.low,owner:a,x:a.x,z:a.d,life:.32,age:0,time:1});if(a===me)tone(1180,.12,'triangle',.09,380)}
-  if(disabled(a)){a.peelDelay=a.peels=a.glide=a.chain=0;a.slam=false}
+  if(disabled(a)){a.peelDelay=a.peels=a.glide=a.chain=0;if(!a.orb)a.slam=false}
   if(a.peels){
    a.peelDelay=max(0,a.peelDelay-dt);
    if(a.peelDelay<1e-7){
@@ -2000,9 +2057,9 @@ function powerStep(dt){
    if(old>.49&&a.orb<=.49){
     a.splash=.51;if(a===me||abs(a.d-me.d)<35)tone(910,.14,'triangle',.093,123)
    }
-   if(!a.orb){a.land=.35;a.v=12;if(a===me)tone(129,.14,'triangle',.12,53)}
+   if(!a.orb){if(!a.air)a.land=.35;a.v=12;if(a===me)tone(129,.14,'triangle',.12,53)}
   }
-  if(a.flip>0){a.flip=max(0,a.flip-dt);if(a.flip<1e-7){a.flip=0;a.land=.35;if(a===me)tone(134,.16,'triangle',.115,48)}}
+  if(a.flip>0){a.flip=max(0,a.flip-dt);if(a.flip<1e-7){a.flip=0;if(!a.air)a.land=.35;if(a===me&&!a.air)tone(134,.16,'triangle',.115,48)}}
   if(a.caught===1&&elapsed>=a.touchdown-1e-7)awardLanding(a);
   if(a.spin>0&&a.spin<=dt)a.v=10;
   if(a.flat>0){a.flat=max(0,a.flat-dt);if(a.flat<1e-7){a.flat=0;a.rebound=.31}}
@@ -2031,49 +2088,30 @@ function powerStep(dt){
   if(o.type==='frostTrail'){
    o.age+=dt;o.life-=dt;
    for(const b of cars){
-    if(b===o.owner||b.finish||b.air||!sameDeck(o,b)||disabled(b)||guarded(b)||
+    if(b===o.owner||!reachable(b,'frostTrail')||!sameDeck(o,b)||guarded(b)||
        (o.owner.trailHits&(1<<b.slot))||abs(o.z-b.d)>4.6||abs(o.x-b.x)>.32)continue;
     o.owner.trailHits|=1<<b.slot;b.skid=.65;b.v*=.82;b.sparkId=3;b.sparkAt=elapsed;
     if(b===me)tone(640,.27,'sine',.09,165)
    }
    continue
   }
-  if(o.type==='acorn'||o.type==='waterball'&&!o.owner.blow){
+  if(o.type==='acorn'||(o.type==='waterball'&&!o.owner.blow)){
    const blocker=cars.find(b=>b.id===9&&b.chain>0&&!b.finish&&b!==o.owner&&sameDeck(b,o)&&
-    Math.hypot((b.x-o.x)*6.55,b.d-o.z)<=chainSize(b.chain));
+    abs(lift(b)-(o.y0||0))<=1.8&&Math.hypot((b.x-o.x)*6.55,b.d-o.z)<=chainSize(b.chain));
    if(blocker){
     if(o.type==='acorn'&&!o.hit){
      o.hit=1;o.target=o.owner;o.owner=blocker;o.age=0;o.life=1.45;
      o.speed=o.target.d>o.z?124:-96;
      blocker.sparkId=9;blocker.sparkAt=elapsed;celebrate(blocker);
-     if(blocker===me||o.target===me){say(blocker===me?'铁链反弹松果！':'松果被打回来了！');chime(10)}
+     recordStrike(blocker,o.target,1,false,true);parryFeedback(blocker,o.target,1);
      continue
     }
     o.type='burst';o.age=0;o.life=.36;o.speed=0;o.time=2;
-    if(blocker===me){say('铁链拦截！');chime(9)}
+    recordStrike(blocker,o.owner,8,false,true);parryFeedback(blocker,o.owner,8);
     continue
    }
   }
   if(o.type==='bolt'||o.type==='ice'||o.type==='burst'||o.type==='wave'){o.life-=dt;o.age+=dt;continue}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   if(o.type==='waterball'){
    const a=o.owner;
    if(a.blow>0){o.x=a.x;o.z=a.d+1.32;o.low=a.low;continue}
@@ -2082,29 +2120,35 @@ function powerStep(dt){
    if(!targetable(o,b)||b.d<=a.d||b.d-o.z>lockRange[8]+10){o.life=0;continue}
    const sideStep=dt*3.3;
    o.age+=dt;o.life-=dt;
-   o.z=min(b.d,o.z+dt*o.speed);
+   guideShot(o,b,dt);o.z=min(b.d,o.z+dt*o.speed);
    o.x+=clamp(b.x-o.x,-sideStep,sideStep);
    if(abs(o.z-b.d)<=1.9&&abs(b.x-o.x)<.36&&impact(b,a,'waterball'))o.life=0;
    continue
   }
   if(o.speed){
    const b=o.target;
-   if(o.hit||targetable(o,b)&&b.d>=o.z){
-    // Steer toward the original lock. Only the bubble can wait for a lateral crossing.
-    const aim=o.age<.15&&!o.hit?o.x0:b.x;
-    const step=dt*(o.hit?2.4:o.age<.32?5.2:1.72);
-    o.x+=clamp(aim-o.x,-step,step)
+   if(targetable(o,b)&&(o.hit||b.d>o.owner.d)){
+    // Stop at the locked car's longitudinal position while crossing lanes.
+    // A nitro sprint can take nearly four seconds to intercept at 150 m.
+    guideShot(o,b,dt);
+    const dist=abs(o.speed)*dt,step=dt*(o.hit?2.4:o.age<.32?5.2:1.72);
+    o.z+=clamp(b.d-o.z,-dist,dist);
+    o.x+=clamp(b.x-o.x,-step,step)
+   }else{
+    o.z+=dt*o.speed;
+    o.life=min(o.life,max(0,2.4-o.age))
    }
   }
-  o.age+=dt;o.life-=dt;o.z+=dt*o.speed;
+  o.age+=dt;o.life-=dt;
   if(o.age<.048&&!o.speed)continue;
   if(!o.speed&&gapAt(o.z)){o.life=0;continue}
   for(const b of cars){
    if(!sameDeck(o,b)||b===o.owner||abs(o.z-b.d)>=1.87||abs(o.x-b.x)>=((b.id===1?.204:.265)+(o.type==='acorn'?.10:o.type==='banana'?.06:0))||o.speed&&!o.hit&&b.d<=o.owner.d)continue;
+   if(o.type==='acorn'&&abs(lift(b)-(o.y0||0))>1.8)continue;
    if(!impact(b,o.owner,o.type))continue;
    if(o.type==='acorn'&&b.flip){
-    o.type='burst';o.z=b.d;o.x=b.x;o.speed=0;o.age=0;o.life=.43;
-    for(const v of cars)if(v!==b&&(o.hit||v.d>o.owner.d)&&sameDeck(o,v)&&Math.hypot((v.x-o.x)*6.55,v.d-o.z)<blastRadius)impact(v,o.owner,'acorn')
+    o.type='burst';o.z=b.d;o.x=b.x;o.y0=lift(b);o.speed=0;o.age=0;o.life=.43;
+    for(const v of cars)if(v!==b&&v!==o.owner&&sameDeck(b,v)&&combatGap(b,v)<=blastRadius)impact(v,o.owner,'acorn')
    }
    else o.life=0;
    break
@@ -2307,7 +2351,7 @@ function controls(locks){
   oval(actionX,baseY-107*u,(49+3*pulse)*u,(49+3*pulse)*u,null,animals[pick][9],2.3*u);
   if(aimed>1)oval(actionX,baseY-107*u,55*u,55*u,null,'#fff6ad',1.7*u)
  }
- circleButton(actionX,baseY-107*u,46*u,me.cool>0?Math.ceil(me.cool)+'秒':disabled(me)?(me.stun?'眩晕':me.orb?'悬空':me.flip||me.flat||me.spin||me.knock?'眩晕':me.block?'碰撞':'冰冻'):me.air&&pick!==4&&pick!==2?'落地':waiting?'无目标':animals[pick][6],white,!waiting&&me.cool<=0&&!disabled(me)&&(!me.air||pick===4||pick===2),waiting&&!me.cool?0:1-me.cool/animals[pick][8],'power');
+ circleButton(actionX,baseY-107*u,46*u,me.cool>0?Math.ceil(me.cool)+'秒':disabled(me)?(me.stun?'眩晕':me.orb?'悬空':me.flip||me.flat||me.spin||me.knock?'眩晕':me.block?'碰撞':'冰冻'):me.transfer||me.fall||me.air&&pick!==4&&pick!==2?'落地':waiting?'无目标':animals[pick][6],white,!waiting&&me.cool<=0&&!disabled(me)&&!me.transfer&&!me.fall&&(!me.air||pick===4||pick===2),waiting&&!me.cool?0:1-me.cool/animals[pick][8],'power');
  if(course===4)lootControl(actionX,baseY-206*u,u);
 }
 function powerIcon(id,on){
@@ -2442,7 +2486,7 @@ function advance(dt){
  let slip=cars.slice(1).some(a=>sameDeck(a,me)&&!a.orb&&a.d>me.d+3&&a.d<me.d+22&&abs(a.x-me.x)<.22);
  draft=clamp(draft+dt*(slip?1.3:-2),0,1);
  for(let a of cars){
- if(a.finish)continue;if(a.transfer)a.transfer=max(0,a.transfer-dt);let local=a===me,player=local||!!duel,raw=local?direction():duel?.drivers[a.slot].input;if(!a.roll&&!a.ball&&!a.turbo)a.boost=max(0,a.boost-dt);if(!a.flight&&!a.fall&&!a.launchEnd){a.air=max(0,a.air-dt);if(!a.air&&a.slam)rabbitLand(a)}if(a.ball&&(disabled(a)||a.fall))a.ball=a.ricochet=0;if(a.stun>0||a.orb>0||a.ice>0||a.spin>0||a.flat>0)continue;a.bump=max(0,a.bump-dt);a.cd-=dt;
+ if(a.finish)continue;if(a.transfer)a.transfer=max(0,a.transfer-dt);let local=a===me,player=local||!!duel,raw=local?direction():duel?.drivers[a.slot].input;if(!a.roll&&!a.ball&&!a.turbo)a.boost=max(0,a.boost-dt);if(!a.flight&&!a.fall&&!a.launchEnd&&!a.orb){a.air=max(0,a.air-dt);if(!a.air&&a.slam)rabbitLand(a)}if(a.ball&&(disabled(a)||a.fall))a.ball=a.ricochet=0;if(a.stun>0||a.orb>0||a.ice>0||a.spin>0||a.flat>0)continue;a.bump=max(0,a.bump-dt);a.cd-=dt;
  let k=clamp((routeAngle(a.d+7,a.low)-routeAngle(a.d-7,a.low))*3.85,-1,1);
  let dir=local?wheelVal:duel?duel.drivers[a.slot].wheel:rivalLine(a,k);
  if(!player&&a.ball&&!a.flight&&!a.low&&!splitAt(a.d)){
@@ -2701,6 +2745,10 @@ function advance(dt){
 
 
 
+ }
+ if(a.touchdown===-1&&!a.air&&!a.flight&&!a.launchEnd){
+  a.touchdown=elapsed+a.flip;
+  if(a===me&&!a.flip)tone(134,.16,'triangle',.115,48)
  }
  if(a.d>=lengthM){a.peels=a.glide=a.chain=0;a.slam=false;a.finish=elapsed-(a.d-lengthM)/max(a.v,run/dt,.1);a.ball=a.ricochet=0;a.d=lengthM}
  }
@@ -3693,7 +3741,7 @@ function shards(col,n,r,top,life){
 }
 function castTrail(a){
  const id=a.id,t=animals[id][8]-a.cool;
- if(!a.uses||t<0||t>1.18)return;
+ if(!a.uses||disabled(a)||t<0||t>1.18)return;
  const p=t/1.18,k=sin(PI*p)**.58;
  const col=animals[id][9];
  for(let s of [-1,1]){
@@ -3938,7 +3986,7 @@ function auto3(a,show=false){
  if(!show&&(a.air||a.flip||a.orb)){if(!gapAt(a.d))contact(0,0,2.8,4.3)}else {contact(0,0,3.48,5.69);contact(0,0,2.82,5.44);
  for(let j of [-1,1])for(let dir of [-1,1])if(air<.28)contact(j*1.035,dir*1.29,.848,1.20,.052);}
  if(a.stunt&&a.flight){
-  group(0,lift(a)+1.14,0,0,0,-a.stunt*TAU*ease((1-a.air-.08)/.83));group(0,-1.14,0)
+  group(0,lift(a)+1.14,0,0,a.flip?flipAngle(a):0,-a.stunt*TAU*ease((1-a.air-.08)/.83));group(0,-1.14,0)
  }else if(a.flip){
   group(0,lift(a)+1.12,0,0,flipAngle(a));group(0,-1.12,0)
  }else{
@@ -4038,7 +4086,7 @@ function auto3(a,show=false){
  }
 
 
- if(!show&&(a.boost>0||skillGain(a)))for(let j of [-1,1]){let len=.85+.42*sin(T*49);put(flame,'#159eff',j*.739,.36,2.32,.97,.72,1);put(flame,'#19bcff',j*.739,.36,2.65,.62,len+1.5,1,1.56);put(disc,'#32caff',j*.696,.34,2.15+len*.48,.149,.141,len*.7);put(disc,'#fffbb1',j*.696,.34,2.16+len*.26,.152,.142,len*.4)}
+ if(!show&&!disabled(a)&&(a.boost>0||skillGain(a)))for(let j of [-1,1]){let len=.85+.42*sin(T*49);put(flame,'#159eff',j*.739,.36,2.32,.97,.72,1);put(flame,'#19bcff',j*.739,.36,2.65,.62,len+1.5,1,1.56);put(disc,'#32caff',j*.696,.34,2.15+len*.48,.149,.141,len*.7);put(disc,'#fffbb1',j*.696,.34,2.16+len*.26,.152,.142,len*.4)}
  if(a.shove>0)for(let n=0;n<14;n++){
   const t=1-a.shove/.38,r=1.4+t*1.4;
   put(disc,n%2?'#ffcb38':'#fff1d2',sin(3.7*n)*r,.48+sin(t*PI)*(n%4)*.48,cos(3.7*n)*r,.05,.15,.095)
@@ -4079,7 +4127,7 @@ function auto3(a,show=false){
   }
  }
 
- if(a.slam&&a.hopStep)for(let s of [-1,1])for(let j=0;j<5;j++)put(disc,'#ff8dcf',s*(1.3+.12*sin(j*5)),.18+j*.34,1.1,.07,.35,.09);
+ if(a.slam&&a.hopStep&&!a.orb)for(let s of [-1,1])for(let j=0;j<5;j++)put(disc,'#ff8dcf',s*(1.3+.12*sin(j*5)),.18+j*.34,1.1,.07,.35,.09);
  if(a.knock>0)for(let n=0;n<3;n++)put(gem,sun,.98*cos(T*7+n*2.094),a.id===0?3.63:2.9,.89*sin(T*7+n*2.094),.23,.23,.18,0,T*4);
 
  pop();pop();if(a.flip||a.stunt&&a.flight)pop()
@@ -4798,7 +4846,7 @@ function renderPower(o){
  }
  if(o.type==='waterball'){
   const r=.18+.62*(1-o.owner.blow/.28);
-  anchor(o.z,o.x*6.55,1.65+o.owner.blow*.62);
+  anchor(o.z,o.x*6.55,1.65+o.owner.blow*.62+(o.y0||0));
   waterBalloon(0,0,0,r);
   if(!o.owner.blow)for(let i=0;i<8;i++)put(disc,i%2?'#2bd8ff':'#d9ffff',.29*sin(3*i+T*15),.21*cos(i*4+T*18),.64+i*.36,.077,.084,.3)
   pop();return
@@ -4823,9 +4871,14 @@ function renderPower(o){
 
 
 
+ if(o.type==='burst'&&o.time===2){
+  anchor(o.z,o.x*6.55,1.65+(o.y0||0));
+  shards('#83f2ff',15,.65+o.age*5,1.35,o.age/.36);
+  pop();return
+ }
  if(o.type==='burst'){
   const p=o.age/.43,r=.54+(blastRadius-.54)*p;
-  anchor(o.z,o.x*6.55,.57);
+  anchor(o.z,o.x*6.55,.57+(o.y0||0));
   halo('#ff7521',0,.84,0,6*(1-p));shards('#fda15d',17,r*.84,2.86,p);
   for(let j=0;j<8;j++){const v=j*2.4;put(rock,'#7c3c1e',r*sin(v),.76+sin(PI*p)*2.17,r*cos(v),.188,.24,.11,T*4,v)}
   put(signalRing,'#ffb33f',0,.13,0,r,r,4*(1-p),PI/2);
@@ -4880,7 +4933,7 @@ function renderPower(o){
 
  const q=max(0,1-o.age/.28);
  anchor(o.z,o.x*6.55);shadow(0,0,1.01,.81);
- group(0,1.45*sin(q*PI),0,o.speed<0?PI:o.age*.68,q*TAU);
+ group(0,(o.y0||0)+1.45*sin(q*PI),0,o.speed<0?PI:o.age*.68,q*TAU);
  if(o.hit)put(signalRing,'#72faff',0,.86,0,1.2,1.2,3);
  if(o.type==='banana'){
 
@@ -5716,7 +5769,7 @@ function render3(){
  if(a.shock>0||a.zap>0){
   for(let j=0;j<12;j++){
    const s=j%2?1:-1,q=mod(j*.391+elapsed*2.3,1);
-   const x=s*(1.07+q*.79),y=.26+q*.85+.19*sin(j*4),z=.38+1.96*q+.49*sin(4*j);
+   const x=s*(1.07+q*.79),y=lift(a)+.26+q*.85+.19*sin(j*4),z=.38+1.96*q+.49*sin(4*j);
    lit(j%3?'#62dfff':'#fff8ac',x,y,z,.062,.45,.084,0,0,s*.54);
    lit('#edffff',x-s*.08,y+.31,z,.047,.31,.06,0,0,-s*.26)
   }
@@ -5934,7 +5987,7 @@ function hud(){
   for(let j=0;j<3;j++){const x=s*(8+j*11);c.globalAlpha=.68+.32*sin(T*9-j*1.6);line(x-3*s,-5,x+2*s,0,'#8eeeff',2.6);line(x+2*s,0,x-3*s,5,'#8eeeff',2.6)}
   end()
  }
- if(pick===3&&!me.cool&&!me.air&&!disabled(me)){
+ if(pick===3&&!me.cool&&!me.air&&!me.transfer&&!gapAt(me.d)&&!disabled(me)){
   const n=cars.filter(b=>inFrost(me,b)).length;
   if(n){at(X+(course===4&&!port?123:24)*u,Y+(port?177:209)*u,u);rect(-5,-14,123,29,'#08121ec9',5);label('可冰冻 '+n+' 辆车',56,1,14,'#95f5ff');end()}
  }
@@ -5950,18 +6003,22 @@ function hud(){
  const splitHint=fork?(abs(me.x-fork.lane)<fork.r?'对准绿桥 · 保持方向':fork.lane<me.x?'◀  向左飞上近道':'向右飞上近道  ▶'):course===2&&me.low&&!me.fall&&me.d<me.low.end+102?(abs(me.x+me.low.lane)<.34?'金色加速带 · 保持方向':-me.low.lane<me.x?'◀  左侧加速带':'右侧加速带  ▶'):'';
  const nextHoop=course===3&&items.find(o=>o.type==='hoop'&&o.z>me.d&&o.z<me.d+57);
  const orbitTip=nextHoop?(abs(nextHoop.x-me.x)<.32?'对准光环 · 保持位置':nextHoop.x<me.x?'◀  左侧穿环':'右侧穿环  ▶'):me.flight?.orbit?'失重滑行 · 松手停横移':course===3&&loops.some(([s])=>me.d>s-40&&me.d<s)?'竖环入口 · 自动吸附':course===3&&rolls.some(([s])=>me.d>s-37&&me.d<s)?'即将翻滚 · 方向不变':'';
- let msg=duel&&me.finish?'已冲线 · 等待对手':me.stun?'摆锤击晕  '+me.stun.toFixed(1)+'s':me.shove?'被铁链击退！':me.orb?(me.orb>.49?'气球悬停  '+me.orb.toFixed(1)+'s':'气球破了 · 落地！'):me.flip?'松果炸弹 · 腾空翻转！':me.flat>0?'压扁了！昏迷 '+(Math.ceil(me.flat*10)/10).toFixed(1)+'s':me.knock>0?(me.peak>3?'被刺球撞飞！':'被兔子震飞了！'):me.spin?'香蕉皮 · 晕头转向！':me.ice?'原地冰冻  '+me.ice.toFixed(1)+'s':me.shock>0?(course===4?'糖浆减速  ':'触电减速  ')+me.shock.toFixed(1)+'s':me.zap?'闪电减速  '+me.zap.toFixed(1)+'s':course===4&&fireTip()?fireTip():splitHint?splitHint:orbitTip?orbitTip:me.flight?(abs(me.x-me.flight.lane)<.29?(me.flight.wind?'已对准 · 注意侧风':'对准落点 · 保持！'):me.flight.lane<me.x?'◀  向左对准绿色落点':'向右对准绿色落点  ▶'):nextGap?'跳台  '+Math.ceil(nextGap.z-me.d)+' m · 自动起跳':me.ball?(me.ricochet?'护栏反弹！':'刺球冲锋  '+me.ball.toFixed(1)+'s'):warning?(warning.type==='hammer'?hammerHint(warning):warning.type==='roller'?(warning.x>0?'◀  带电滚筒 · 往左绕':'带电滚筒 · 往右绕  ▶'):warning.type==='wall'?(warning.pass<0?'◀  从左侧绕过轮胎墙':'从右侧绕过轮胎墙  ▶'):warning.type==='drone'?'无人机巡飞 · 注意换道':warning.type==='cargo'?cargoHint(warning,me):'小心横滚草球！'):ttl>0?toast:me.roll?'飞轮 · 1.5倍提速！':me.boost>0?'冲刺中！':draft>.66?'尾流加速':abs(me.x)>.887?'回到赛道！':'';
- if(!disabled(me)&&!me.finish&&!me.orb)msg=(course?stationTip():coastHint())||msg;
- if(ttl>0&&toast===noLock(pick))msg=toast;
+ let msg=duel&&me.finish?'已冲线 · 等待对手':me.stun?'摆锤击晕  '+me.stun.toFixed(1)+'s':me.shove?'被铁链击退！':me.orb?(me.orb>.49?'气球悬停  '+me.orb.toFixed(1)+'s':(me.air?'气球破了 · 继续飞跃':'气球破了 · 落地！')):me.flip?'松果炸弹 · 腾空翻转！':me.flat>0?'压扁了！昏迷 '+(Math.ceil(me.flat*10)/10).toFixed(1)+'s':me.knock>0?(me.peak>3?'被刺球撞飞！':'被兔子震飞了！'):me.spin?'香蕉皮 · 晕头转向！':me.ice?'原地冰冻  '+me.ice.toFixed(1)+'s':me.shock>0?(course===4?'糖浆减速  ':'触电减速  ')+me.shock.toFixed(1)+'s':me.zap?'闪电减速  '+me.zap.toFixed(1)+'s':course===4&&fireTip()?fireTip():splitHint?splitHint:orbitTip?orbitTip:me.flight?(abs(me.x-me.flight.lane)<.29?(me.flight.wind?'已对准 · 注意侧风':'对准落点 · 保持！'):me.flight.lane<me.x?'◀  向左对准绿色落点':'向右对准绿色落点  ▶'):nextGap?'跳台  '+Math.ceil(nextGap.z-me.d)+' m · 自动起跳':me.ball?(me.ricochet?'护栏反弹！':'刺球冲锋  '+me.ball.toFixed(1)+'s'):warning?(warning.type==='hammer'?hammerHint(warning):warning.type==='roller'?(warning.x>0?'◀  带电滚筒 · 往左绕':'带电滚筒 · 往右绕  ▶'):warning.type==='wall'?(warning.pass<0?'◀  从左侧绕过轮胎墙':'从右侧绕过轮胎墙  ▶'):warning.type==='drone'?'无人机巡飞 · 注意换道':warning.type==='cargo'?cargoHint(warning,me):'小心横滚草球！'):ttl>0?toast:me.roll?'飞轮 · 1.5倍提速！':me.boost>0?'冲刺中！':draft>.66?'尾流加速':abs(me.x)>.887?'回到赛道！':'';
+ if(!disabled(me)&&!me.finish&&!me.orb&&!me.zap&&!me.shove)msg=(course?stationTip():coastHint())||msg;
+ if(ttl>0&&toast===noLock(pick)&&!disabled(me)&&!me.zap&&!me.shove&&!me.push&&!locks.length)msg=toast;
  if(me.caught===1)msg='已抓准 · 等待落地';
  else if(landingLit(me))msg='现在点加速！';
  else if(me.caught===2&&elapsed<me.touchdown+.83)msg='漂亮落地！免费加速';
- else if(me.skid)msg='冰面打滑 · 提前转向';
+ else if(me.push&&!disabled(me))msg='水炮冲击 · 侧滑！';
+ else if(me.skid&&!me.air&&!disabled(me)&&!me.zap&&!me.shove)msg='冰面打滑 · 提前转向';
  if(msg){at(port?R-98*u:m,Y+(port?129:course===4?74:84)*u,u*(port?.76:course===4?.92:1));rect(-116,-19,232,38,'#091429e0',8);label(msg,0,1,17,me.ice?'#8deeff':me.spin?sun:acid);end()}
 
 
 
 
+ if(duel&&!duel.host&&duel.frame&&performance.now()-duel.frame>1600){
+  at(m,H*.46,u);rect(-109,-18,218,36,'#091429ec',12);label('等待房主同步…',0,0,17,white);end()
+ }
  if(scene==='count'){let n=min(3,Math.ceil(count));const cy=port?H*.285:H*.185;label(n,m,cy,78*u,sun,'center',10,ink,true);label(course===4?(port?'蓝箱无敌 · 金箱超级加速':'J 加速    K 蓝箱无敌 / 金箱加速    L 专属技能'):port?'左上道具 · 左下加速':'A/D 转向   J 加速   L 使用'+animals[pick][6],m,B-(port?151:64)*u,17*u,white,'center',5)}
  }
 }
@@ -6000,7 +6057,21 @@ if(window.ResizeObserver){
  const observer=new ResizeObserver(()=>{layoutDirty=true});
  observer.observe(stage);observer.observe(safe)
 }
-addEventListener('blur',()=>{keys={};touches={};if(!room.open)pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+// Transient focus loss must never issue a room-wide pause command.
+function releaseLostInput(){
+ releaseControls();touches={};inspectionDrag=null;
+ if(duel?.phase==='play'&&!duel.host)syncDuel()
+}
+addEventListener('blur',releaseLostInput);
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){
+  releaseLostInput();
+  if(!duel&&!room.open)pause()
+ }else{
+  last=performance.now();
+  if(duel?.phase==='play'&&duel.host){duel.next=0;syncDuel()}
+ }
+});
 let last=performance.now();
 function tick(now){let dt=clamp((now-last)/1000,0,.1);last=now;T+=dt;blink=mod(T,3.8)/3.8>.971?1:0;
  if(duel?.phase==='play'&&!duel.host)guestRender(dt);else if(scene!=='pause'&&scene!=='menu')while(dt>0){let t=min(dt,1/90);advance(t);dt-=t}
