@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta name="rally-build" content="bf5b5efa11a373"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
+<html lang="zh-CN"><head><meta name="rally-build" content="2dbc2575e83f52"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
 <style>
 *{box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}html,body,main{margin:0;width:100%;height:100%;overscroll-behavior:none;overflow:hidden;background:#72def9}main{position:fixed;inset:0;width:100%;height:100dvh;max-height:var(--visible-h,100%);max-width:var(--visible-w,100%)}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}button{position:absolute;border:0;background:transparent;border-radius:18px;cursor:pointer;padding:0;outline:none}button:focus-visible{outline:4px dashed white;outline-offset:3px}#safe{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
 #boot{position:fixed;inset:0;z-index:10;background:radial-gradient(ellipse at 50% 30%,#22b8ce 0%,#06638a 47%,#042542 100%);display:grid;place-content:center;justify-items:center;font:650 15px system-ui,sans-serif;color:#f8ffff}
@@ -4616,15 +4616,7 @@ function makePostcards(parts,stamp,cloudTex,baseSky,tile,asphalt){
    return
   }
   if(i===2&&d>sunsetTurn.start-206&&d<sunsetTurn.end+155){
-   for(let j=0;j<11;j++){
-    const west=j<7;
-    const [x,z]=sunsetLocal(west?-88:120,-33+(west?j:j-7)*49);
-    stamp(city,x,54+10*sin(13*j),z,6.2+.77*cos(j*5),-sunsetEntry+(west?1:-1)*PI/2)
-   }
-   for(let j=0;j<3;j++){
-    const [x,z]=sunsetLocal(-38+j*48,249);
-    stamp(city,x,54+9*cos(j*6.98),z,6.5,-sunsetEntry)
-   }
+   for(const block of sunsetBlocks)stamp(city,...block)
   }
   for(let n=floor(d/38)-1;n<=floor(d/38)+6;n++){
    const z=n*38+7,alt=heightAt(z),base=center(z),fork=splitAt(z)||splitAt(z+18)||splitAt(z-18),s=mod(n,2)?1:-1;
@@ -4684,15 +4676,17 @@ const animals=[
 let storeGet=(k,d)=>{try{return localStorage.getItem('zoo-'+k)??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem('zoo-'+k,v)}catch{}};
 pick=clamp(+storeGet('driver',0)||0,0,animals.length-1);sound=storeGet('sound','1')==='1';
 // Sunset viaduct: flick across the first chicane, accelerate along the
-// ridge, then tighten around the beacon and countersteer onto the exit.
+// ridge, tighten around the beacon, then fold back up to the main road.
 const sunsetTurn={start:1620,drop:9};
 const sunsetBends=[
- // offset, metres, signed yaw in degrees, transition length, late apex
- [0,46,64,10],[50,58,-104,12],[172,96,154,13,.27],[276,41,-56,10]
-].map(([offset,len,degrees,ramp,tighten=0])=>{
- const from=sunsetTurn.start+offset;
- return {from,to:from+len,len,ramp,tighten,arc:degrees*PI/180,side:Math.sign(degrees)}
-});
+ // Straight before each corner, arc length, signed degrees, transition, late apex.
+ [0,46,64,10],[4,58,-104,12],
+ [64,96,169,13,.215],[84,110,-184,15,-.08],[42,68,113,13,.04]
+].reduce((bends,[straight,len,degrees,ramp,tighten=0])=>{
+ const from=(bends.length?bends[bends.length-1].to:sunsetTurn.start)+straight;
+ bends.push({from,to:from+len,len,ramp,tighten,arc:degrees*PI/180,side:Math.sign(degrees)});
+ return bends
+},[]);
 sunsetTurn.end=sunsetBends[sunsetBends.length-1].to;
 sunsetTurn.span=sunsetTurn.end-sunsetTurn.start;
 const sunsetAt=d=>d>sunsetTurn.start?d+sunsetTurn.span:d;
@@ -4701,7 +4695,7 @@ const startTrack=Number(new URLSearchParams(location.search).get('track'))-1;
 let course=Number.isInteger(startTrack)&&tracks[startTrack]?startTrack:([0,1,2,3,4][+storeGet('course',0)]||0),lengthM=tracks[course].len;
 if(lookLi&&studioDriver){pick=Number(studioDriver[1]??1);course=0;lengthM=tracks[0].len}
 function selectCourse(i){course=i;lengthM=tracks[i].len;save('course',i);chime(3+i*3);redrawUI=true}
-const bestKey=()=>course===2?'bestSunsetBends':course===4?'bestCandyPort1':'bestLong1_'+course;
+const bestKey=()=>course===2?'bestSunsetBends'+lengthM:course===4?'bestCandyPort1':'bestLong1_'+course;
 const cruise=25.7*1.5, nitroGain=15*2, nitroSeconds=2.36*1.5, wheelGain=nitroGain*1.5;
 let layoutDirty=true;
 let displayMode=clamp(Number(storeGet('layout',0))||0,0,2),turnScreen=0;
@@ -5108,7 +5102,7 @@ room.innerHTML=`<style>
 #duel-room[data-turn="1"] .versus,#duel-room[data-turn="1"] .tip,#duel-room[data-turn="1"] .course{margin:4px 0}
 #duel-room[data-turn="-1"] .ways{grid-template-columns:1fr}
 #duel-room[data-turn="-1"] .course{position:static}
-</style><button id="duel-close" aria-label="关闭房间">×</button><h2><em>多人PVP</em> <span style="font:600 12px system-ui;color:#a9c4df">联机 09</span></h2><section></section>`;
+</style><button id="duel-close" aria-label="关闭房间">×</button><h2><em>多人PVP</em> <span style="font:600 12px system-ui;color:#a9c4df">联机 10</span></h2><section></section>`;
 document.body.append(room);
 const pane=room.querySelector('section');
 function closeDuel(){
@@ -5167,7 +5161,7 @@ function skillInfo(id,role){
  const a=animals[id];
  return '<div><b>'+role+' · '+a[6]+' '+a[8]+'秒</b><span>'+a[7]+(id===5?'':' <strong class="perk">命中加速'+hitBoost[hitType[id]]+'秒</strong>')+'</span></div>'
 }
-const protocol='racing12',emptySeat=()=>({id:null,ready:false});
+const protocol='racing13',emptySeat=()=>({id:null,ready:false});
 const validDriver=i=>Number.isInteger(i)&&i>=0&&i<animals.length;
 function sendDuel(msg,to){
  const r=duel;if(!r||r.left)return;
@@ -5385,7 +5379,7 @@ async function connectDuel(host,code,mode='fresh',pool=0,retry=0){
   if(duel!==r||r.phase!=='link')return;
   if(retry<2)return reconnect(false,code,pool,2);
   if(via)return reconnect(false,code,pool,3);
-  fail('无法连接房主和房内车手。请让房主保持游戏在前台，确认大家已刷新至联机 09。')
+   fail('无法连接房主和房内车手。请让房主保持游戏在前台，确认大家已刷新至联机 10。')
  }
  if(!host)linkStatus((quick?'匹配到车手':'正在加入房间 '+code)+(via?'，尝试由房内车手转接…':retry?'，正在重试…':'…'));
  function reconnect(asHost,nextCode,nextPool,nextRetry){
@@ -6169,12 +6163,12 @@ function stationTip(){
   for(let i=0;i<sunsetBends.length;i++){
    const b=sunsetBends[i],next=sunsetBends[i+1];
    if(d>b.to-lead&&(!next||next.from-b.to>16)){
-    if(d<b.to+7)return '出弯 · 松开方向键';
+    if(d<b.to+(b.arc>2.8?clamp(me.v*.34,12,21):7))return '出弯 · 松开方向键';
     continue
    }
    if(next&&d>next.from-lead)continue;
    const turn=b.side<0?'◀ 左':'右 ▶';
-   if(d<b.from-lead)return (b.tighten?'收紧发卡弯  ':'急弯  ')+turn+'  '+Math.ceil(b.from-d)+' m';
+   if(d<b.from-lead)return (i===2?'收紧发卡弯  ':i===3?'折返弯  ':i===4?'接回主路  ':'急弯  ')+turn+'  '+Math.ceil(b.from-d)+' m';
    if(i&&b.from-sunsetBends[i-1].to<=16&&wheelVal*b.side<.3)return b.side<0?'◀  反打向左':'反打向右  ▶';
    const action=me.tailSlide*b.side>.45?'漂':'转';
    const preview=next&&next.from-b.to<=16?'  ·  接'+(next.side<0?'左弯':'右弯'):'';
@@ -8583,6 +8577,25 @@ function sunsetLocal(right,forward){
  return [sunsetX(sunsetTurn.start)+right*cos(sunsetEntry)+forward*sin(sunsetEntry),
    -sunsetTurn.start+right*sin(sunsetEntry)-forward*cos(sunsetEntry)]
 }
+// Move the three rows of background buildings with the bounds of the bends.
+// One city stamp spans five towers, up to 22 m either side of its origin.
+const sunsetBlocks=(()=>{
+ let east=0,north=0,west=0;
+ for(let k=0;k<switchPath.length;k+=2){
+  east=max(east,switchPath[k]);west=min(west,switchPath[k]);north=max(north,switchPath[k+1])
+ }
+ const blocks=[];
+ for(let j=0;j<13;j++){
+  const left=j<7,r=left?west-70:east+49,f=-33+(left?j:j-7)*49;
+  const [x,z]=sunsetLocal(r,f);
+  blocks.push([x,54+10*sin(13*j),z,6.2+.77*cos(j*5),-sunsetEntry+(left?1:-1)*PI/2])
+ }
+ for(let j=0;j<3;j++){
+  const [x,z]=sunsetLocal(-38+j*48,north+55);
+  blocks.push([x,54+9*cos(j*6.98),z,6.5,-sunsetEntry])
+ }
+ return blocks
+})();
 const exitPoint=sunsetLocal(switchPath[2*sunsetTurn.span],switchPath[2*sunsetTurn.span+1]);
 function sunsetAxis(d,axis){
  const {start,end}=sunsetTurn;
@@ -9172,7 +9185,7 @@ function balloon(z,side,n){
 function sunsetScenery(d){
  const {start,end}=sunsetTurn;
  if(d<start-206||d>end+155)return;
- for(const [r,f,h] of [[14,159,61],[-55,66,42],[93,107,47]]){
+ for(const [r,f,h] of [[14,159,61],[-55,66,42],[90,80,47]]){
   const [x,z]=sunsetLocal(r,f);
   group(x,h,z);
   cyl('#622f61',0,-23,0,8,70);
@@ -9598,9 +9611,9 @@ function scenery3(){
  let d=me.d;
  if(coastMode&&course)summer.road(course,d);
  let from=floor(d)+12,far=min(spans.length-1,from+(course===3?416:course===4&&!duel?276:duel?rivalRange+55:inBay()&&d>=bay.end-75&&d<bay.merge?338:207));
- // Keep the far side of the beacon visible during the hairpin.
+ // Both switchbacks can be seen across the gap on the approach.
  if(course===2&&d>sunsetTurn.start-200&&d<sunsetTurn.end+100){
-  from=min(from,max(sunsetTurn.start-176,floor(d)-350)+32);far=max(far,min(sunsetTurn.end+134,floor(d)+388)+32)
+  from=min(from,max(sunsetTurn.start-176,floor(d)-398)+32);far=max(far,min(sunsetTurn.end+134,floor(d)+455)+32)
  }
  laneG.setDrawRange(laneStart[from],laneStart[far]-laneStart[from]);roadGeom.setDrawRange(spans[from],spans[far]-spans[from]);
  if(course===4)candyPort(d);else if(course===3)orbitScenery(d);else if(course)skyScenery(d);else{
@@ -10484,7 +10497,13 @@ function drawRivalBeacon(other,u){
 // Project the entire route onto a distance axis so bridges and loops stay legible.
 let routeStrip=null;
 function buildStrip(){
- const route=new Path2D(),lower=new Path2D(),w=226;
+ const route=new Path2D(),lower=new Path2D(),w=226,first=79;
+ // Rotate the projected viaduct to keep the long exit clear of the HUD edges.
+ function viaduct(d){
+  const r=switchOffset(d,0),f=switchOffset(d,1);
+  return [first+.305*f+.115*r,62+.245*r-.084*f]
+ }
+ const [last,y0]=course===2?viaduct(sunsetTurn.end):[0,0];
  function xy(d,branch=false){
   d=clamp(d,0,lengthM);
   const g=splitAt(d);
@@ -10493,16 +10512,11 @@ function buildStrip(){
   if(course===2){
    // Project the same integrated path into the horizontal course strip.
    const {start,end}=sunsetTurn;
-   const first=84,last=first+.328*switchOffset(end,1)+.08*switchOffset(end,0);
-   const y0=62+.45*switchOffset(end,0)-.05*switchOffset(end,1);
    if(d<start-68)x=18+(first-12-18)*(d/(start-68));
    else if(d<start){
     const t=(d-start+68)/68;
     return [first-12*(1-t),mix(62+.39*sunsetX(start-68),62,t)]
-   }else if(d<=end){
-    const r=switchOffset(d,0),f=switchOffset(d,1);
-    return [first+.328*f+.08*r,62+.45*r-.05*f]
-   }
+   }else if(d<=end)return viaduct(d);
    else if(d<end+80){
     const t=(d-end)/80;
     return [last+t*9,mix(y0,62+.39*sunsetX(start+80),ease(t))]
@@ -10519,6 +10533,31 @@ function buildStrip(){
   for(let i=0;i<=36;i++)lower.lineTo(...xy(g.end+(g.merge-g.end)*i/36,true))
  }
  return {course,route,lower,xy,w,samples}
+}
+// The hairpin exit runs nearly vertically on the strip. Separate overlapping
+// markers across the road first, so an opponent ahead stays ahead on the map.
+function viaductDot(xy,d,x,y,placed){
+ function clear(u,v){
+  if(v<40||v>92)return false;
+  for(let i=0;i<placed.length;i++){
+   const dx=placed[i][0]-u,dy=placed[i][1]-v;
+   if(dx*dx+dy*dy<(i?100:182))return false
+  }
+  return true
+ }
+ if(clear(x,y))return [x,y];
+ const [a,b]=xy(d-3),[c,e]=xy(d+3),s=Math.hypot(c-a,e-b)||1;
+ const tx=(c-a)/s,ty=(e-b)/s;
+ for(const radius of [6,10.5,14,18,22,26,32]){
+  for(const forward of [0,.38,-.38,.71,-.71,.94,-.94]){
+   for(const side of [-1,1]){
+    const across=side*Math.sqrt(1-forward*forward);
+    const u=x+radius*(forward*tx-across*ty),v=y+radius*(forward*ty+across*tx);
+    if(clear(u,v))return [u,v]
+   }
+  }
+ }
+ return [x,y]
 }
 function drawMap(u){
  if(routeStrip?.course!==course)routeStrip=buildStrip();
@@ -10553,11 +10592,16 @@ function drawMap(u){
  }
  const [sx,sy]=xy(0),[ex,ey]=xy(lengthM);
  oval(sx,sy,5,5,'#09131e',white,2);line(ex,ey,ex,ey-16,white,2);check(ex-1,ey-20,14,10,4,3);
- // Keep distance exact along X. Stagger close rivals perpendicular to the racing line.
+ // The straight stretches use distance along X.
  const placed=[[mx,my]],cluster=cars.filter(a=>abs(a.d-me.d)*w/lengthM<12).length>=4;
  for(const a of cars){
   if(a===me)continue;
   const [x,base]=xy(a.d,!!a.low);
+  if(course===2&&a.d>=sunsetTurn.start-68&&a.d<=sunsetTurn.end+80){
+   const [u,v]=viaductDot(xy,a.d,x,base,placed);
+   if(u!==x||v!==base)line(x,base,u,v,'#ffae8599',1.3);
+   placed.push([u,v]);continue
+  }
   let y=base;
   if(cluster&&abs(x-mx)<12||placed.some(([px,py])=>Math.hypot(x-px,base-py)<12)){
    const slots=[37,48.5,60,71.5,83,94.5].filter(v=>abs(v-my)>5.74);
@@ -10569,7 +10613,8 @@ function drawMap(u){
   placed.push([x,y])
  }
  for(let i=1;i<placed.length;i++){
-  const [x,y]=placed[i];oval(x,y,duel?7.3:5.5,duel?7.3:5.5,'#ff744a','#180e1a',1.6);oval(x,y,2,2,'#fff0c9')
+  const [x,y]=placed[i],r=course===2&&me.d>=sunsetTurn.start-140&&me.d<=sunsetTurn.end+110?4.3:duel?7.3:5.5;
+  oval(x,y,r,r,'#ff744a','#180e1a',1.6);oval(x,y,2,2,'#fff0c9')
  }
  at(mx,my);
  if(course===2&&me.d>=sunsetTurn.start-68&&me.d<=sunsetTurn.end+80){
