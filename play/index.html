@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta name="rally-build" content="d039a367b1b376"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
+<html lang="zh-CN"><head><meta name="rally-build" content="bf5b5efa11a373"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
 <style>
 *{box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}html,body,main{margin:0;width:100%;height:100%;overscroll-behavior:none;overflow:hidden;background:#72def9}main{position:fixed;inset:0;width:100%;height:100dvh;max-height:var(--visible-h,100%);max-width:var(--visible-w,100%)}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}button{position:absolute;border:0;background:transparent;border-radius:18px;cursor:pointer;padding:0;outline:none}button:focus-visible{outline:4px dashed white;outline-offset:3px}#safe{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
 #boot{position:fixed;inset:0;z-index:10;background:radial-gradient(ellipse at 50% 30%,#22b8ce 0%,#06638a 47%,#042542 100%);display:grid;place-content:center;justify-items:center;font:650 15px system-ui,sans-serif;color:#f8ffff}
@@ -7159,14 +7159,20 @@ function advance(dt){
  else if(a.boost>0)target+=player?nitroGain:2*[8.25,10.5,10.6,10.7,10.8][course];
  if(burst)target=max(target,core+burst);
  if(player&&(local?draft:duel.drivers[a.slot].draft)>.66)target+=4;
- if(abs(a.x)>.887&&!a.air&&!a.ball&&!a.shield)target*=.74;
+  // A brush at turn-in should not feel like a brake tap. Only sustained
+  // contact with the barrier gets the full penalty, never steering away.
+  if(abs(a.x)>.887&&!a.air&&!a.ball&&!a.shield&&a.x*a.vx>=-.02){
+   target*=1-.26*ease((abs(a.x)-.887)/.113)
+  }
  if(a.flight||a.launchEnd)target=max(target,48);if(a.bump>0)target*=.67;if(a.shock)target*=1-.67*ease(a.shock/.92);if(a.flip>0)target*=.49;if(a.zap>0)target*=.48+.52*(1-a.zap/zapTime)**3;
  a.v=mix(a.v,target,dt*(a.turbo?5.6:a.ball?6.4:a.zap?2.8:a.roll?4.6:burst?6:a.boost?3.4:1.85));let old=a.d,run=a.v*dt/(!course&&splitAt(a.d)?bayMetric[+!!a.low][floor(a.d)]:a.low&&!a.launchEnd?lowerDistance(a.d,a.low):1);
  // A line inside the turn covers a shorter arc at the same wheel speed.
  // Keep the same conversion for local, remote and AI drivers.
  if(course===2&&old>=sunsetTurn.start&&old<sunsetTurn.end&&!a.air){
   const curvature=switchYaw(old+.5)-switchYaw(old-.5);
-  run/=1-clamp(6.55*(a.x+oldX)*.5*curvature,-.14,.14)
+  // Keep the inside line useful, without a sudden loss of forward motion
+  // while crossing from the outside to the next apex.
+  run/=1-clamp(6.55*(a.x+oldX)*.5*curvature,-.03,.14)
  }
  if(a.shove){
   const w=a.shove/.38;a.shove=max(0,a.shove-dt);
@@ -8122,7 +8128,7 @@ const slideLimit=30,slideOn=15,slideFull=27;
 function steerAngle(a,dt,input,grounded,speed){
  const valid=grounded&&!a.flight&&!a.block&&!a.ball&&!a.stun&&!a.push&&!a.shove&&
    !a.knock&&!a.fall&&!a.shock&&!a.bump&&!a.froze&&!a.skid&&!a.finish&&a.v>12;
- if(!valid){a.steerDeg=0;a.tailSlide=0;if(a===me)tyreContact();return}
+ if(!valid){a.steerDeg=0;a.tailSlide=0;a.swing=0;a.turnIn=0;if(a===me)tyreContact();return}
  // Ignore the small automatic drift of the racing line in this measurement.
  const steering=a===me?wheelVal:input;
  const previous=a.steerDeg||0;
@@ -8136,17 +8142,47 @@ function steerAngle(a,dt,input,grounded,speed){
  const old=a.tailSlide||0;
  a.tailSlide=mix(signChange?0:old,slide,1-Math.exp(-dt*(abs(slide)>abs(old)?15:16)));
  if(abs(a.tailSlide)<.001)a.tailSlide=0;
+ // The tyres can regain grip before the mass of the rear has settled.
+ // A reversal must pass through centre, without clearing the steering input.
+ const rear=a.swing||0;
+ const follow=rear*steering<0?12:abs(a.tailSlide)>abs(rear)?9.6:16;
+ a.swing=mix(rear,a.tailSlide,1-Math.exp(-dt*follow));
+ if(abs(a.swing)<.001)a.swing=0;
+ // The front starts cutting across the road while the rear is still
+ // following the previous line. Fade the cut as the rear breaks away.
+ const lead=Math.sign(a.steerDeg)*ease((angle-slideOn)/7)*ease((speed-.34)/.61);
+ const cut=lead*(1-ease(max(0,a.swing*lead)/.82));
+ a.turnIn=mix(a.turnIn||0,cut,1-Math.exp(-dt*23));
+ if(abs(a.turnIn)<.001)a.turnIn=0;
  if(a===me)tyreContact(a.tailSlide,speed)
 }
-// Only the two rear contact patches leave temporary marks on the road.
+function driftPose(a){
+ // Shift the visible pivot toward the front axle. The wheels, driver,
+ // shadows and skid marks all inherit the same on-road transform.
+ const swing=a.swing||0;
+ const room=1-ease((abs(a.x)-.60)/.37);
+ const base=roadsters.variants[a.id].base,cut=(a.turnIn||0)*room;
+ const pivot=.93*base*room*ease(abs(swing)/.88);
+ const steer=-a.vx*.069-.056*(a.rack||0);
+ a.slipYaw=clamp(steer-.235*cut-swing*(.435+.264*room),-.836,.836);
+ a.sway=pivot*sin(a.slipYaw)+.32*base*cut;
+ a.setback=pivot*(cos(a.slipYaw)-1);
+ // The front tyres bite into the corner first. Countersteer them
+ // relative to the sliding body once the rear has taken over.
+ const entry=clamp(-.436*(a.rack||0)-.32*cut,-.6,.6);
+ const counter=clamp(-a.slipYaw*.91,-.62,.62);
+ a.frontYaw=mix(entry,counter,ease((abs(swing)-.08)/.76))
+}
+// Record all four contact patches in road space. The front pair scrub
+// hardest at turn-in, then the outside rear takes the load during oversteer.
 const slideTrail=(()=>{
  const tracks=new WeakMap(),N=32;
  // The dark rubber stays at the contact points recorded on the road.
  // All cars share one dynamic mesh. No billboards or separate stamp sprites.
- const maxRows=N*6,hold=.288; // Up to six cars, two tyre prints per row.
+ const maxRows=N*6,hold=.38,stride=8; // Six cars, four independent ribbons.
  const geom=new THREE.BufferGeometry();
- const buffer=()=>new THREE.BufferAttribute(new Float32Array(maxRows*4*3),3).setUsage(THREE.DynamicDrawUsage);
- const pos=buffer(),tread=buffer(),ix=new THREE.BufferAttribute(new Uint16Array(maxRows*12),1).setUsage(THREE.DynamicDrawUsage);
+ const buffer=()=>new THREE.BufferAttribute(new Float32Array(maxRows*stride*3),3).setUsage(THREE.DynamicDrawUsage);
+ const pos=buffer(),tread=buffer(),ix=new THREE.BufferAttribute(new Uint16Array(maxRows*stride*3),1).setUsage(THREE.DynamicDrawUsage);
  geom.setAttribute('position',pos);geom.setAttribute('tread',tread);geom.setIndex(ix);
  const marks=batch(geom,1,new THREE.ShaderMaterial({
   transparent:true,side:THREE.DoubleSide,forceSinglePass:true,depthWrite:false,
@@ -8176,21 +8212,23 @@ const slideTrail=(()=>{
   if(path.count<2)return;
   if(!marks.count)vertices=indices=0;
   let connect=false;
-  for(let n=0;n<path.count&&vertices<maxRows*4;n++){
+  for(let n=0;n<path.count&&vertices<maxRows*stride;n++){
    const row=path.rows[(path.index+N-n)%N],age=elapsed-row.time;
    if(age>hold||age<0)break;
-   const L=row.left,R=row.right,strength=row.pressure*(1-ease((age-.024)/(hold-.024)));
-   // Derive the footprint width and camber from the wheel separation.
+   const L=row.left,R=row.right,fade=1-ease((age-.048)/(hold-.048));
    const dx=(R.x-L.x)*.094,dy=(R.y-L.y)*.094,dz=(R.z-L.z)*.094;
-   for(let j=0;j<4;j++){
-    const p=j<2?L:R,side=(j&1)?1:-1;
-    pos.setXYZ(vertices+j,p.x+side*dx,p.y+side*dy,p.z+side*dz);
-    tread.setXYZ(vertices+j,side,strength,row.distance)
+   const f=row.frontEdge;
+   for(let j=0;j<stride;j++){
+    const front=j>=4,left=!(j&2),side=(j&1)?1:-1;
+    const p=front?(left?row.frontLeft:row.frontRight):(left?L:R);
+    const strength=(front?row.frontPressure:row.pressure)*(1+(left?1:-1)*row.load);
+    pos.setXYZ(vertices+j,p.x+side*(front?f.x:dx),p.y+side*(front?f.y:dy),p.z+side*(front?f.z:dz));
+    tread.setXYZ(vertices+j,side,strength*fade,row.distance)
    }
-   if(connect)for(let v=vertices;v<vertices+4;v+=2){
-    ix.setXYZ(indices,v-4,v-3,v);ix.setXYZ(indices+3,v,v-3,v+1);indices+=6
+   if(connect)for(let v=vertices;v<vertices+stride;v+=2){
+    ix.setXYZ(indices,v-stride,v-stride+1,v);ix.setXYZ(indices+3,v,v-stride+1,v+1);indices+=6
    }
-   connect=row.link;vertices+=4
+   connect=row.link;vertices+=stride
   }
   if(indices){
    marks.count=1;geom.setDrawRange(0,indices);
@@ -8199,13 +8237,15 @@ const slideTrail=(()=>{
  }
  function history(){
   return {index:0,count:0,live:0,time:-10,rows:Array.from({length:N},()=>({
-   time:0,link:false,pressure:0,distance:0,left:new THREE.Vector3(),right:new THREE.Vector3()
+   time:0,link:false,pressure:0,frontPressure:0,load:0,distance:0,
+   left:new THREE.Vector3(),right:new THREE.Vector3(),
+   frontLeft:new THREE.Vector3(),frontRight:new THREE.Vector3(),frontEdge:new THREE.Vector3()
   }))}
  }
  return function track(a){
-  const force=abs(a.tailSlide||0),hero=a===me;
+  const force=abs(a.tailSlide||0),cut=abs(a.turnIn||0),hero=a===me;
   let path=tracks.get(a);
-  if(a.air||a.ball||a.fall||a.flight||a.d-me.d>42||force<.005){
+  if(a.air||a.ball||a.fall||a.flight||a.d-me.d>42||max(force,cut)<.005){
    if(path){
     path.live=0;
     if(elapsed-path.time>hold)path.count=0;
@@ -8225,8 +8265,14 @@ const slideTrail=(()=>{
   const row=path.rows[path.index],energy=ease((force-.032)/.718);
   row.left.set(-x,.009,z).applyMatrix4(local);
   row.right.set(x,.009,z).applyMatrix4(local);
+  row.frontLeft.set(-x,.009,-z).applyMatrix4(local);
+  row.frontRight.set(x,.009,-z).applyMatrix4(local);
+  const yaw=a.frontYaw||0;
+  row.frontEdge.set(cos(yaw),0,-sin(yaw)).transformDirection(local).multiplyScalar(x*.156);
   row.time=elapsed;row.link=path.live>1;row.distance=a.d;
-  row.pressure=energy*(hero?.639:.448);
+  row.load=clamp((a.load||0)*1.36,-.16,.16);
+  row.pressure=energy*(hero?.655:.435);
+  row.frontPressure=max(ease(cut/.7)*.59,energy*.477)*(hero?1:.64);
   if(row.link&&row.left.distanceToSquared(path.rows[(path.index+N-1)%N].left)>144){
    row.link=false;path.live=1
   }
@@ -8243,18 +8289,24 @@ function cornerPose(a){
  const input=grounded?clamp(a.vx*.56+curve*speed,-1,1):0;
  steerAngle(a,dt,input,grounded,speed);
  a.rack=mix(a.rack||0,input,1-Math.exp(-dt*26));
+ driftPose(a);
+ const lateral=mix(input,a.tailSlide,.87*abs(a.tailSlide))*min(1,speed);
  let roll=a.bank||0,rate=a.bankRate||0;
  const freq=a.id===0?13:a.id===5?22:17;
  for(let left=dt;left>0;left-=1/120){
   const h=min(left,1/120);
-  rate+=((input*min(1,speed)-roll)*freq*freq-rate*freq*1.29)*h;
+  rate+=((lateral-roll)*freq*freq-rate*freq*1.45)*h;
   roll+=rate*h
  }
  a.bank=clamp(roll,-1.13,1.13);a.bankRate=rate;
  a.tailBank=mix(a.tailBank||0,a.bank,1-Math.exp(-6*dt));
  a.jolt=max((a.jolt||0)*Math.exp(-7*dt),clamp(((a.poseV??a.v)-a.v)/15,0,1));a.poseV=a.v;
- a.load=grounded?a.bank*(a.id===0?.106:a.id===5?.072:.092):0;
- a.heave=grounded&&a.land>0?-.084*sin(PI*a.land/.35):0;
+ // Load the outside suspension, keeping the wheels at road height. Limit
+ // compression at the wider cars' arches without lifting the inside tyres.
+ const model=roadsters.variants[a.id];
+ a.load=grounded?clamp(a.bank*(a.id===0?.112:a.id===5?.089:.103),-.117,.117):0;
+ a.heave=max(0,abs(sin(a.load))*model.width-.058*model.height)
+   -(grounded&&a.land>0?.084*sin(PI*a.land/.35):0);
 }
 const ramColors=['#ffcf35','#ff971f','#ff541c','#ff1c42'];
 function rushBall(a){
@@ -8324,7 +8376,7 @@ function auto3(a,show=false){
  }
  group(0,0,0);
  for(let j of [-1,1])for(let dir of [-1,1]){
-  const turn=-.436*(a.rack||0)+.622*(a.tailSlide||0);
+  const turn=show?-.436*(a.rack||0):a.frontYaw||0;
   group(j*1.005*width,.438*height,dir*1.29*base,dir<0?turn:0);
   stack[level].scale(shapeScale.set(width,height,height));
   roadsters.wheel(i,j,spin);
@@ -8665,7 +8717,8 @@ function routeAnchor(z,l,y,a,yaw=0){
   if(yaw)stack[level].multiply(yawOnSlope.makeRotationY(yaw));
   return
  }
- group(...q,-routeAngle(z,a.low)+yaw,Math.atan(edge?0:(r[1]-p[1])/.7))
+ group(...q,-routeAngle(z,a.low),Math.atan(edge?0:(r[1]-p[1])/.7));
+ if(yaw)stack[level].multiply(yawOnSlope.makeRotationY(yaw))
 }
 function anchor(d,l=0,y=0,yaw=0){if(course===3)return orbitAnchor(d,l,y,yaw);group(...loc(d,l,y),-heading(d)+yaw,Math.atan((heightAt(d+.5)-heightAt(d-.5))))}
 let roadGeom,laneG,road,lanes,spans,laneStart,builtFor=-1;
@@ -10263,7 +10316,7 @@ function render3(){
  }
  if(course===2){
   const bank=ease((d-sunsetTurn.start+38)/62)*ease((sunsetTurn.end+22-d)/55);
-  cam.position.y+=bank*1.57;
+  cam.position.y+=bank*.63;
   look[1]+=.26*bank;
   if(me.flight)look[1]-=2.6*sin(PI*me.air)
  }
@@ -10318,8 +10371,9 @@ function render3(){
  }
  if(a===me&&cockpit){if(a.chain){routeAnchor(a.d,a.x*6.55,lift(a),a);drawChain(a);pop()}continue}
  if(a.d<d-(me.chain||a.chain?12:3.6)||a.d>d+(duel?rivalRange:max(120,lockRange[pick]||0))||a.finish&&a!==me)continue;
- const slipYaw=clamp(-a.vx*.082-.059*(a.rack||0)-.473*(a.tailSlide||0),-.718,.718);
-  routeAnchor(a.d,a.x*6.55,.021,a,slipYaw+(a.spin?TAU*2*(1-a.spin/dizzyTime):0));
+  const slipYaw=a.slipYaw||0;
+  routeAnchor(a.d,a.x*6.55,.021,a);
+  stack[level].multiply(matrix(a.sway||0,0,a.setback||0,1,1,1,0,slipYaw+(a.spin?TAU*2*(1-a.spin/dizzyTime):0),0));
   slideTrail(a);
   if(a.flat>0||a.rebound>0){
     const squash=a.flat>0?.15:1+.26*sin(PI*a.rebound/.31);
