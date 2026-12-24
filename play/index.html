@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta name="rally-build" content="50f9baa670dfb1"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
+<html lang="zh-CN"><head><meta name="rally-build" content="d039a367b1b376"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
 <style>
 *{box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}html,body,main{margin:0;width:100%;height:100%;overscroll-behavior:none;overflow:hidden;background:#72def9}main{position:fixed;inset:0;width:100%;height:100dvh;max-height:var(--visible-h,100%);max-width:var(--visible-w,100%)}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}button{position:absolute;border:0;background:transparent;border-radius:18px;cursor:pointer;padding:0;outline:none}button:focus-visible{outline:4px dashed white;outline-offset:3px}#safe{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
 #boot{position:fixed;inset:0;z-index:10;background:radial-gradient(ellipse at 50% 30%,#22b8ce 0%,#06638a 47%,#042542 100%);display:grid;place-content:center;justify-items:center;font:650 15px system-ui,sans-serif;color:#f8ffff}
@@ -4457,7 +4457,7 @@ function makePostcards(parts,stamp,cloudTex,baseSky,tile,asphalt){
     b(r%3?'#ffa63a':'#ffe5a6',x+.264*h,f-3.23-r*.268,z+.48,.185,.086,.033)
    }
   }
- },34); // 16 scrolling clusters plus up to 18 around the spiral
+ },32); // Up to 16 scrolling clusters plus the fixed sunset skyline
  const viaduct=parts((add,b,c)=>{
   for(let s of [-1,1]){
    b('#91333b',s*1.55,-.19,0,.188,4.44,.251);
@@ -4616,11 +4616,14 @@ function makePostcards(parts,stamp,cloudTex,baseSky,tile,asphalt){
    return
   }
   if(i===2&&d>sunsetTurn.start-206&&d<sunsetTurn.end+155){
-   const [x,,z]=loc(sunsetTurn.start+150,44);
-   for(let j=0;j<18;j++){
-    const a=j*TAU/18;
-    if(cos(a)<-.22&&cos(a)>-.78)continue;
-    stamp(city,x+106*cos(a),51+10*sin(13*j),z+106*sin(a),5.58+.77*cos(j*5),-a-PI/2)
+   for(let j=0;j<11;j++){
+    const west=j<7;
+    const [x,z]=sunsetLocal(west?-88:120,-33+(west?j:j-7)*49);
+    stamp(city,x,54+10*sin(13*j),z,6.2+.77*cos(j*5),-sunsetEntry+(west?1:-1)*PI/2)
+   }
+   for(let j=0;j<3;j++){
+    const [x,z]=sunsetLocal(-38+j*48,249);
+    stamp(city,x,54+9*cos(j*6.98),z,6.5,-sunsetEntry)
    }
   }
   for(let n=floor(d/38)-1;n<=floor(d/38)+6;n++){
@@ -4633,9 +4636,16 @@ function makePostcards(parts,stamp,cloudTex,baseSky,tile,asphalt){
     stamp(banks[i],base-s*36,alt-5+sin(n*12),-z,4.252);
     stamp(banks[i],x,alt-8,-z,5.073);
    }else if(i===2){
-    if(z>sunsetTurn.start-105&&z<sunsetTurn.end+112)continue;
-    for(let j of [-1,1])stamp(city,base+j*(fork?82:53),alt+6+6.7*cos(11*n+j),worldZ(z),6.883+.869*cos(n*9+j),-.22*j);
-    if(n%2)stamp(viaduct,x,alt+.46,worldZ(z),5.55,s*1.34)
+    if(z>sunsetTurn.start-163&&z<sunsetTurn.end+112)continue;
+    const angle=z>=sunsetTurn.end?exitTurn:0;
+    for(let j of [-1,1]){
+     const [cx,cz]=sunsetSide(z,j*(fork?82:53));
+     stamp(city,cx,alt+6+6.7*cos(11*n+j),cz,6.883+.869*cos(n*9+j),-.22*j-angle)
+    }
+    if(n%2){
+     const [vx,vz]=sunsetSide(z,x-base);
+     stamp(viaduct,vx,alt+.46,vz,5.55,s*1.34-angle)
+    }
    }else{
     stamp(cane,x,alt+1.786,-z,4.88,s<0?.163:PI-.163,s*.22);
     stamp(pastries[mod(n,2)],base-s*(fork?74:37),alt+6+5*cos(4*n)+1.12*sin(T*.788+n),-z-6,3.26+cos(n),.465*s,T*.15+n);
@@ -4673,16 +4683,25 @@ const animals=[
 ];
 let storeGet=(k,d)=>{try{return localStorage.getItem('zoo-'+k)??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem('zoo-'+k,v)}catch{}};
 pick=clamp(+storeGet('driver',0)||0,0,animals.length-1);sound=storeGet('sound','1')==='1';
-// Insert a full descent between the two mirrored halves of Sunset Split.
-const sunsetTurn={start:1620,span:300,ramp:24,drop:18};
-sunsetTurn.end=sunsetTurn.start+sunsetTurn.span;
+// Sunset viaduct: flick across the first chicane, accelerate along the
+// ridge, then tighten around the beacon and countersteer onto the exit.
+const sunsetTurn={start:1620,drop:9};
+const sunsetBends=[
+ // offset, metres, signed yaw in degrees, transition length, late apex
+ [0,46,64,10],[50,58,-104,12],[172,96,154,13,.27],[276,41,-56,10]
+].map(([offset,len,degrees,ramp,tighten=0])=>{
+ const from=sunsetTurn.start+offset;
+ return {from,to:from+len,len,ramp,tighten,arc:degrees*PI/180,side:Math.sign(degrees)}
+});
+sunsetTurn.end=sunsetBends[sunsetBends.length-1].to;
+sunsetTurn.span=sunsetTurn.end-sunsetTurn.start;
 const sunsetAt=d=>d>sunsetTurn.start?d+sunsetTurn.span:d;
-const tracks=[{title:'椰子湾',len:2520,tag:'COCONUT BAY',hint:'跨海近道'},{title:'云端飞跃',len:2800,tag:'SKYLINE GP',hint:'空中双选'},{title:'落日双轨',len:3240+sunsetTurn.span,tag:'SUNSET SPLIT',hint:'360°回旋'},{title:'失重星环',len:3660,tag:'ORBIT RUSH',hint:'失重连环'},{title:'糖果空港',len:3960,tag:'CANDY PORT',hint:'糖翼捷径'}];
+const tracks=[{title:'椰子湾',len:2520,tag:'COCONUT BAY',hint:'跨海近道'},{title:'云端飞跃',len:2800,tag:'SKYLINE GP',hint:'空中双选'},{title:'落日双轨',len:3240+sunsetTurn.span,tag:'SUNSET SPLIT',hint:'连续急弯'},{title:'失重星环',len:3660,tag:'ORBIT RUSH',hint:'失重连环'},{title:'糖果空港',len:3960,tag:'CANDY PORT',hint:'糖翼捷径'}];
 const startTrack=Number(new URLSearchParams(location.search).get('track'))-1;
 let course=Number.isInteger(startTrack)&&tracks[startTrack]?startTrack:([0,1,2,3,4][+storeGet('course',0)]||0),lengthM=tracks[course].len;
 if(lookLi&&studioDriver){pick=Number(studioDriver[1]??1);course=0;lengthM=tracks[0].len}
 function selectCourse(i){course=i;lengthM=tracks[i].len;save('course',i);chime(3+i*3);redrawUI=true}
-const bestKey=()=>course===2?'bestSunset360':course===4?'bestCandyPort1':'bestLong1_'+course;
+const bestKey=()=>course===2?'bestSunsetBends':course===4?'bestCandyPort1':'bestLong1_'+course;
 const cruise=25.7*1.5, nitroGain=15*2, nitroSeconds=2.36*1.5, wheelGain=nitroGain*1.5;
 let layoutDirty=true;
 let displayMode=clamp(Number(storeGet('layout',0))||0,0,2),turnScreen=0;
@@ -5148,7 +5167,7 @@ function skillInfo(id,role){
  const a=animals[id];
  return '<div><b>'+role+' · '+a[6]+' '+a[8]+'秒</b><span>'+a[7]+(id===5?'':' <strong class="perk">命中加速'+hitBoost[hitType[id]]+'秒</strong>')+'</span></div>'
 }
-const protocol='racing11',emptySeat=()=>({id:null,ready:false});
+const protocol='racing12',emptySeat=()=>({id:null,ready:false});
 const validDriver=i=>Number.isInteger(i)&&i>=0&&i<animals.length;
 function sendDuel(msg,to){
  const r=duel;if(!r||r.left)return;
@@ -6145,12 +6164,22 @@ function tryStation(a,o){
  }
 }
 function stationTip(){
- if(course===2&&me.d>sunsetTurn.start-68&&me.d<sunsetTurn.end+5){
-  const left=sunsetTurn.start-me.d;
-  if(left>8)return '360° 右弯  ▶  '+Math.ceil(left)+' m';
-  if(me.d>sunsetTurn.end-17)return '准备出弯 · 松开右转';
-  if(me.tailSlide>.55)return '漂移中  '+floor(spiralPhase(me.d)*180/PI)+'° / 360°';
-  return '按住右转漂移  ▶'
+ if(course===2&&me.d>sunsetTurn.start-68&&me.d<sunsetTurn.end+8){
+  const d=me.d,lead=clamp(me.v*.23,7,14);
+  for(let i=0;i<sunsetBends.length;i++){
+   const b=sunsetBends[i],next=sunsetBends[i+1];
+   if(d>b.to-lead&&(!next||next.from-b.to>16)){
+    if(d<b.to+7)return '出弯 · 松开方向键';
+    continue
+   }
+   if(next&&d>next.from-lead)continue;
+   const turn=b.side<0?'◀ 左':'右 ▶';
+   if(d<b.from-lead)return (b.tighten?'收紧发卡弯  ':'急弯  ')+turn+'  '+Math.ceil(b.from-d)+' m';
+   if(i&&b.from-sunsetBends[i-1].to<=16&&wheelVal*b.side<.3)return b.side<0?'◀  反打向左':'反打向右  ▶';
+   const action=me.tailSlide*b.side>.45?'漂':'转';
+   const preview=next&&next.from-b.to<=16?'  ·  接'+(next.side<0?'左弯':'右弯'):'';
+   return (b.side<0?'◀  左'+action:'右'+action+'  ▶')+preview
+  }
  }
  if(me.launchEnd&&!me.low)return '飞越布丁 · 准备落地';
  if(me.launchEnd)return course===4?'飞回金桥 · 准备接下一段':'飞上绿桥 · 抢回近道';
@@ -6976,7 +7005,7 @@ function race(){
 // Pick a passing lane before a burst, then commit to it until the cars are clear.
 function rivalLine(a,turn){
  if(course===2&&a.d>sunsetTurn.start-12&&a.d<sunsetTurn.end){
-  const line=(a.slot%5-2)*.277+.084*sin(spiralPhase(a.d)+a.slot);
+  const line=((a.slot*7)%10-4.5)*.117+.145*bendDemand(a.d+11);
   return clamp((line-a.x)*3.4+turn*.18,-1,1)
  }
  const moving=items.find(o=>o.swing&&o.z>a.d&&o.z-a.d<o.lead&&
@@ -7091,15 +7120,15 @@ function advance(dt){
   continue
  }
 
- // On the long right bend a held key balances the outward slip.
- // Letting go opens the racing line. Counter-steering still responds immediately.
- if(player&&course===2&&!a.air&&!a.ball&&!a.flight&&!a.skid&&!disabled(a)){
-  const load=spiralLoad(a.d)*ease((a.v-9)/19);
-  if(load>0){
-   const inside=clamp((.48-a.x)*2.56,-1.3,1.5);
-   const outside=-.46-.18*ease((a.v-cruise)/nitroGain)+min(dir,0)*1.16;
-   steer=mix(steer,mix(outside,inside,max(dir,0)),load)
-  }
+ // A correctly held turn balances the outward slip, while a late correction
+ // still has time to move across the lane. Reversing the bend reverses the load.
+ if(player&&course===2&&!a.air&&!a.ball&&!a.flight&&!a.skid&&!disabled(a)&&
+    a.d>sunsetTurn.start-15&&a.d<sunsetTurn.end+12){
+  const bend=bendDemand(a.d),side=Math.sign(bend),push=dir*side;
+  const grip=abs(bend)*ease((a.v-9)/19);
+  const inner=clamp((.39-side*a.x)*2.68,-1.35,1.86);
+  const outer=-.61-.24*ease((a.v-cruise)/nitroGain)+min(push,0)*1.21;
+  steer=mix(steer,side*mix(outer,inner,max(push,0)),grip)
  }
  if(a.push>0)steer=Math.sign(a.vx)*1.32;
  if(a.flight){
@@ -7133,6 +7162,12 @@ function advance(dt){
  if(abs(a.x)>.887&&!a.air&&!a.ball&&!a.shield)target*=.74;
  if(a.flight||a.launchEnd)target=max(target,48);if(a.bump>0)target*=.67;if(a.shock)target*=1-.67*ease(a.shock/.92);if(a.flip>0)target*=.49;if(a.zap>0)target*=.48+.52*(1-a.zap/zapTime)**3;
  a.v=mix(a.v,target,dt*(a.turbo?5.6:a.ball?6.4:a.zap?2.8:a.roll?4.6:burst?6:a.boost?3.4:1.85));let old=a.d,run=a.v*dt/(!course&&splitAt(a.d)?bayMetric[+!!a.low][floor(a.d)]:a.low&&!a.launchEnd?lowerDistance(a.d,a.low):1);
+ // A line inside the turn covers a shorter arc at the same wheel speed.
+ // Keep the same conversion for local, remote and AI drivers.
+ if(course===2&&old>=sunsetTurn.start&&old<sunsetTurn.end&&!a.air){
+  const curvature=switchYaw(old+.5)-switchYaw(old-.5);
+  run/=1-clamp(6.55*(a.x+oldX)*.5*curvature,-.14,.14)
+ }
  if(a.shove){
   const w=a.shove/.38;a.shove=max(0,a.shove-dt);
   if(a.air||disabled(a)){a.shove=0}else{
@@ -8451,33 +8486,70 @@ function riftLine(z,axis=0){
  const t=clamp(z,-80,4268),j=(floor(t)+80)*3+axis;
  return mix(riftProfile[j],riftProfile[j+3],t-floor(t))
 }
-// Track distance always increases. Integrate the tangent so both decks,
- // the chase camera and skid marks use a real XZ spiral. Keep yaw unwrapped.
-function spiralPhase(d){
- const {span,ramp,start}=sunsetTurn,t=clamp(d-start,0,span);
- const m=t<ramp?t*t/(2*ramp):t>span-ramp?span-ramp-(span-t)**2/(2*ramp):t-ramp*.5;
- return TAU*m/(span-ramp)
-}
-const spiralLoad=d=>ease((d-sunsetTurn.start+12)/18)*ease((sunsetTurn.end+4-d)/18);
+// Integrate each tangent along the XZ plane with continuous curvature
+// at each end. The downstream bridges inherit the final turn's orientation.
 const sunsetLine=d=>d-clamp(d-sunsetTurn.start,0,sunsetTurn.span);
 const sunsetX=z=>16*sin(z/79)+9*sin(z/43);
 const sunsetYaw=z=>Math.atan(16/79*cos(z/79)+9/43*cos(z/43));
-const spiralPath=(()=>{
- const {span,start}=sunsetTurn,path=new Float64Array(2*(span+1));
+const sunsetEntry=sunsetYaw(sunsetTurn.start);
+function switchYaw(d){
+ let yaw=0;
+ for(const b of sunsetBends){
+  if(d<=b.from)break;
+  if(d>=b.to){yaw+=b.arc;continue}
+  const t=d-b.from,r=b.ramp,L=b.len;
+  const m=t<r?t*t/(2*r):t>L-r?L-r-(L-t)**2/(2*r):t-r*.5;
+  const p=m/(L-r);
+  return yaw+b.arc*p*(1-b.tighten*(1-p))
+ }
+ return yaw
+}
+function bendDemand(d){
+ // A little overlap lets a thumb slide across the paired controls.
+ let load=0;
+ for(const b of sunsetBends){
+  if(d<b.from-14)break;
+  if(d<b.to+11)load+=b.side*ease((d-b.from+14)/12)*ease((b.to+11-d)/12)
+ }
+ return clamp(load,-1,1)
+}
+const switchPath=(()=>{
+ const {start,span}=sunsetTurn,path=new Float64Array(2*(span+1));
  for(let i=1;i<=span;i++){
-  const a=sunsetYaw(start)+spiralPhase(start+i-.5);
+  const a=switchYaw(start+i-.5);
   path[2*i]=path[2*i-2]+sin(a);
-  path[2*i+1]=path[2*i-1]-cos(a)
+  path[2*i+1]=path[2*i-1]+cos(a)
  }
  return path
 })();
-function spiralOffset(d,axis){
+const exitTurn=switchYaw(sunsetTurn.end);
+function switchOffset(d,axis){
  const t=clamp(d-sunsetTurn.start,0,sunsetTurn.span),k=min(floor(t),sunsetTurn.span-1),i=2*k+axis;
- return mix(spiralPath[i],spiralPath[i+2],t-k)
+ return mix(switchPath[i],switchPath[i+2],t-k)
 }
-const worldZ=d=>course===2?-sunsetLine(d)+spiralOffset(d,1):-d;
-const center=z=>course===4?riftLine(z):course===2?sunsetX(sunsetLine(z))+spiralOffset(z,0):course?24*sin(z/68)+12*sin(z/39)-25*sin(z/111):23*sin(z/46)+12*sin(z/29)+24*sin(z/84);
-const heading=z=>course===3?0:course===2?sunsetYaw(sunsetLine(z))+spiralPhase(z):Math.atan(course===4?riftLine(z,1):course?24/68*cos(z/68)+12/39*cos(z/39)-25/111*cos(z/111):.5*cos(z/46)+12/29*cos(z/29)+24/84*cos(z/84));
+function sunsetLocal(right,forward){
+ return [sunsetX(sunsetTurn.start)+right*cos(sunsetEntry)+forward*sin(sunsetEntry),
+   -sunsetTurn.start+right*sin(sunsetEntry)-forward*cos(sunsetEntry)]
+}
+const exitPoint=sunsetLocal(switchPath[2*sunsetTurn.span],switchPath[2*sunsetTurn.span+1]);
+function sunsetAxis(d,axis){
+ const {start,end}=sunsetTurn;
+ if(d<=start)return axis?-d:sunsetX(d);
+ if(d>=end){
+  const u=d-end,x=sunsetX(start+u)-sunsetX(start);
+  return exitPoint[axis]+(axis?x*sin(exitTurn)-u*cos(exitTurn):x*cos(exitTurn)+u*sin(exitTurn))
+ }
+ const r=switchOffset(d,0),f=switchOffset(d,1);
+ return axis?-start+r*sin(sunsetEntry)-f*cos(sunsetEntry):sunsetX(start)+r*cos(sunsetEntry)+f*sin(sunsetEntry)
+}
+// Keep the skyline on the shoulder after the change in heading.
+function sunsetSide(d,offset){
+ const a=d>=sunsetTurn.end?exitTurn:0;
+ return [sunsetAxis(d,0)+offset*cos(a),sunsetAxis(d,1)+offset*sin(a)]
+}
+const worldZ=d=>course===2?sunsetAxis(d,1):-d;
+const center=z=>course===4?riftLine(z):course===2?sunsetAxis(z,0):course?24*sin(z/68)+12*sin(z/39)-25*sin(z/111):23*sin(z/46)+12*sin(z/29)+24*sin(z/84);
+const heading=z=>course===3?0:course===2?sunsetYaw(sunsetLine(z))+switchYaw(z):Math.atan(course===4?riftLine(z,1):course?24/68*cos(z/68)+12/39*cos(z/39)-25/111*cos(z/111):.5*cos(z/46)+12/29*cos(z/29)+24/84*cos(z/84));
 function heightAt(z){
  if(!course)return 2.3*sin(z/45)+1.65*sin(z/26);
  let y=course===4?riftLine(z,2):course===2?57+3*sin(sunsetLine(z)/70):38+6*sin(z/66)-3*cos(z/39);
@@ -9042,48 +9114,52 @@ function balloon(z,side,n){
  for(let j of [-1,1]){cyl(cream,0,.25+j*.09,0,.830,.085);for(let q of [-1,1])cyl('#49332c',j*.114,-1.22,q*.114,.009,.48)}
  cyl('#85342b',0,-1,0,.23,.09);rub('#ad6236',0,-1.51,0,.32,.26,.32);box('#ffdfa2',0,-1.41,0,.33,.05,.33);pop()
 }
-// Amber boards on the outside guardrail lead the driver through the turn.
-// All signs face incoming traffic. No billboards or pylons on the racing line.
+// Arrow boards are placed on the outside of each bend. The long straights
+// have no arrows, to give the driver a clear signal to release the controls.
 function sunsetScenery(d){
  const {start,end}=sunsetTurn;
  if(d<start-206||d>end+155)return;
- const [cx,,cz]=loc(start+150,44);
- group(cx,47,cz);
- cyl('#622f61',0,-23,0,8,70);
- for(let i=0;i<6;i++){
-  cyl('#ae526c',0,11-i*6,0,9,.88);
-  cyl('#ffaf59',0,11.65-i*6,0,8.27,.45)
+ for(const [r,f,h] of [[14,159,61],[-55,66,42],[93,107,47]]){
+  const [x,z]=sunsetLocal(r,f);
+  group(x,h,z);
+  cyl('#622f61',0,-23,0,8,70);
+  for(let i=0;i<6;i++){
+   cyl('#ae526c',0,11-i*6,0,9,.88);
+   cyl('#ffaf59',0,11.65-i*6,0,8.27,.45)
+  }
+  cyl('#4f326c',0,14,0,10.6,3.3);cyl('#ffc26a',0,16,0,10.9,.64);
+  cyl('#63245e',0,17,0,6,2.4);cyl('#fa684b',0,18,0,6.4,.64);
+  cyl('#51305c',0,23,0,.37,10);lit('#fee198',0,28,0,.9,1.2,.9);
+  pop()
  }
- cyl('#4f326c',0,14,0,10.6,3.3);cyl('#ffc26a',0,16,0,10.9,.64);
- cyl('#63245e',0,17,0,6,2.4);cyl('#fa684b',0,18,0,6.4,.64);
- cyl('#51305c',0,23,0,.37,10);lit('#fee198',0,28,0,.9,1.2,.9);
- pop();
- for(let j=0;j<18;j++){
-  const a=j*TAU/18;
-  put(cloud,j%2?'#ffa995':'#ffd3a6',cx+91*cos(a),12+5*sin(7*j),cz+91*sin(a),33,13,32)
+ for(let j=0;j<16;j++){
+  const [x,z]=sunsetLocal(j%2?-68:88,-53+44*floor(j/2));
+  put(cloud,j%2?'#ffa995':'#ffd3a6',x,17+5*sin(7*j),z,39,13,42)
  }
- // Supports sit beyond the crossover, never in the lower road.
- for(let z=start+56;z<end-39;z+=48){
+ for(let z=start+24;z<end;z+=44){
   group(...loc(z),-heading(z));
   box('#73395f',0,-2,0,16,2.25,3.82);
   box('#ab5261',0,-3.33,0,11,.65,3.27);
   for(const side of [-1,1])box('#623252',side*3.45,-29,0,2.67,52,2.96);
   pop()
  }
- for(let z=start;z<end-5;z+=16){
-  if(z<d-24||z>d+150)continue;
-  anchor(z,-8.67);
-  group(0,1.74,0,.65);
-  box('#302046',0,0,0,3.35,1.85,.25);
-  box('#41234e',0,-1.12,0,.27,1.42,.25);
-  for(let i=-1;i<=1;i++)for(let s of [-1,1]){
-   lit(i?'#ff8d23':'#ffdc65',i*.963,s*.305,.145,1,.278,.045,0,0,-s*.789)
-  }
-  pop();pop();
-  for(let k=0;k<=8;k+=8){
-   anchor(z+k,8.41);
-   box('#39265e',0,.48,0,.38,1.7,.54);
-   lit('#ffb437',0,1.24,0,.45,.44,.56);pop()
+ for(const {from,to,side} of sunsetBends){
+  const tint=side<0?'#ff9f29':'#26eeda';
+  for(let z=from+3;z<to-2;z+=14){
+   if(z<d-27||z>d+151)continue;
+   anchor(z,-side*8.85);
+   group(0,1.79,0,side*.73);
+   box('#302046',0,0,0,3.35,1.85,.25);
+   box('#41234e',0,-1.12,0,.27,1.42,.25);
+   for(let i=-1;i<=1;i++)for(let s of [-1,1]){
+    lit(i?tint:'#ffefbd',i*.963,s*.305,.145,1,.278,.045,0,0,-s*side*.789)
+   }
+   pop();pop();
+   for(let k=0;k<=7;k+=7){
+    anchor(z+k,side*8.41);
+    box('#39265e',0,.48,0,.38,1.7,.54);
+    lit(tint,0,1.24,0,.45,.44,.56);pop()
+   }
   }
  }
 }
@@ -9093,12 +9169,12 @@ function skyScenery(d){
   for(let n=floor(d/24)-1;n<floor(d/24)+10;n++){
    const z=n*24;
    if(z>=sunsetTurn.start&&z<=sunsetTurn.end)continue;
-   if(z<sunsetTurn.start-105||z>sunsetTurn.end+112)for(let s of [-1,1]){
-    const x=center(z)+s*(48+10*cos(n*11+s));
-    for(let t=0;t<4;t++)put(cloud,t%2?'#ffbca6':'#ffc3d4',x+15*t*s,18+6*sin(n*8+t),worldZ(z)+9*cos(t),28,10,19);
+   if(z<sunsetTurn.start-163||z>sunsetTurn.end+112)for(let s of [-1,1]){
+    const [x,depth]=sunsetSide(z,s*(48+10*cos(n*11+s)));
+    for(let t=0;t<4;t++)put(cloud,t%2?'#ffbca6':'#ffc3d4',x+15*t*s,18+6*sin(n*8+t),depth+9*cos(t),28,10,19);
     if(coastMode&&mod(n+s,3))continue;
     const h=22+26*(1+sin(17*n+2*s));
-    group(x,h,worldZ(z),0,0,0);
+    group(x,h,depth,0,0,0);
     cyl('#604381',0,-40,0,8,80);
     for(let q=0;q<4;q++){
      const r=8.15+q*.47;
@@ -9469,9 +9545,9 @@ function scenery3(){
  let d=me.d;
  if(coastMode&&course)summer.road(course,d);
  let from=floor(d)+12,far=min(spans.length-1,from+(course===3?416:course===4&&!duel?276:duel?rivalRange+55:inBay()&&d>=bay.end-75&&d<bay.merge?338:207));
- // At the crossing both the deck overhead and the descent must stay in view.
+ // Keep the far side of the beacon visible during the hairpin.
  if(course===2&&d>sunsetTurn.start-200&&d<sunsetTurn.end+100){
-  from=min(from,sunsetTurn.start-212+32);far=max(far,sunsetTurn.end+98+32)
+  from=min(from,max(sunsetTurn.start-176,floor(d)-350)+32);far=max(far,min(sunsetTurn.end+134,floor(d)+388)+32)
  }
  laneG.setDrawRange(laneStart[from],laneStart[far]-laneStart[from]);roadGeom.setDrawRange(spans[from],spans[far]-spans[from]);
  if(course===4)candyPort(d);else if(course===3)orbitScenery(d);else if(course)skyScenery(d);else{
@@ -9937,7 +10013,7 @@ function seatCamera(d){
  const y=1.68+(a.id===0?.13:a.id===5?-.044:a.id===9||a.id===8?.085:a.id===1||a.id===7?-.068:0)+.014*sin(21*elapsed)*min(1,a.v/20);
  cam.position.set(0,y,.39).applyMatrix4(cabMatrix);
  cam.up.set(0,1,0).transformDirection(cabMatrix);
- cam.lookAt(povEye.set(-a.vx*.5+(course===2?1.05*spiralLoad(a.d):0),y-1.27,-10).applyMatrix4(cabMatrix));
+ cam.lookAt(povEye.set(-a.vx*.5+(course===2?clamp(switchYaw(d+10)-switchYaw(d),-.43,.43)*4.1:0),y-1.27,-10).applyMatrix4(cabMatrix));
  cam.rotateZ(-.016*wheelVal);cam.clearViewOffset();cam.fov=(port?87:68)+paceCam*4+rushCam*7;
 }
 function interior(a){
@@ -10187,7 +10263,7 @@ function render3(){
  }
  if(course===2){
   const bank=ease((d-sunsetTurn.start+38)/62)*ease((sunsetTurn.end+22-d)/55);
-  cam.position.y+=bank*1.21;
+  cam.position.y+=bank*1.57;
   look[1]+=.26*bank;
   if(me.flight)look[1]-=2.6*sin(PI*me.air)
  }
@@ -10359,25 +10435,40 @@ function buildStrip(){
   d=clamp(d,0,lengthM);
   const g=splitAt(d);
   let z=course===3?frame4(d).x-.55*frame4(d).y:course===2?sunsetX(sunsetLine(d)):center(d);
-  if(course===2&&d>sunsetTurn.start-95&&d<sunsetTurn.end+95){
-   const u=clamp((d-sunsetTurn.start)/sunsetTurn.span,0,1)*TAU;
-   const weight=ease((d-sunsetTurn.start+95)/95)*ease((sunsetTurn.end+95-d)/95);
-   return [18+w*d/lengthM+15*sin(u),mix(62+z*.39,52+15*(1-cos(u)),weight)]
+  let x=18+w*d/lengthM;
+  if(course===2){
+   // Project the same integrated path into the horizontal course strip.
+   const {start,end}=sunsetTurn;
+   const first=84,last=first+.328*switchOffset(end,1)+.08*switchOffset(end,0);
+   const y0=62+.45*switchOffset(end,0)-.05*switchOffset(end,1);
+   if(d<start-68)x=18+(first-12-18)*(d/(start-68));
+   else if(d<start){
+    const t=(d-start+68)/68;
+    return [first-12*(1-t),mix(62+.39*sunsetX(start-68),62,t)]
+   }else if(d<=end){
+    const r=switchOffset(d,0),f=switchOffset(d,1);
+    return [first+.328*f+.08*r,62+.45*r-.05*f]
+   }
+   else if(d<end+80){
+    const t=(d-end)/80;
+    return [last+t*9,mix(y0,62+.39*sunsetX(start+80),ease(t))]
+   }else x=last+9+(18+w-last-9)*(d-end-80)/(lengthM-end-80)
   }
   if(g===bay)z=bayMid(d,branch)[0]+(branch?23:0)*sin(PI*(d-g.end)/(g.merge-g.end));
   else if(g)z+=deck(d,g,branch)[0]*(course===4?1.31:branch?1.86:1);
-  return [18+w*d/lengthM,62+clamp(z*(course===4?.223:course===2?.39:course===3?.36:.32),-18,18)]
+  return [x,62+clamp(z*(course===4?.223:course===2?.39:course===3?.36:.32),-18,18)]
  }
- for(let i=0;i<=300;i++)route.lineTo(...xy(lengthM*i/300));
+ const samples=course===2?640:300;
+ for(let i=0;i<=samples;i++)route.lineTo(...xy(lengthM*i/samples));
  if(!course||course===2||course===4)for(const g of (!course?[bay]:course===4?rifts:splits)){
   lower.moveTo(...xy(g.end));
   for(let i=0;i<=36;i++)lower.lineTo(...xy(g.end+(g.merge-g.end)*i/36,true))
  }
- return {course,route,lower,xy,w}
+ return {course,route,lower,xy,w,samples}
 }
 function drawMap(u){
  if(routeStrip?.course!==course)routeStrip=buildStrip();
- const {route,lower,xy,w}=routeStrip;
+ const {route,lower,xy,w,samples}=routeStrip;
  at(X+15*u,Y+84*u,u*(port?.7:course===4?.85:1));
  deckBadge(0,0,262,101,15);
  label((lengthM/1000).toFixed(2)+' KM',12,17,17,white,'left',0,ink,true);
@@ -10390,7 +10481,7 @@ function drawMap(u){
  const [mx,my]=xy(me.d,!!me.low);
  if(course===2&&me.d>=sunsetTurn.start&&me.d<=sunsetTurn.end){
   const passed=new Path2D();
-  for(let i=0;lengthM*i/300<me.d;i++)passed.lineTo(...xy(lengthM*i/300));
+  for(let i=0;lengthM*i/samples<me.d;i++)passed.lineTo(...xy(lengthM*i/samples));
   passed.lineTo(mx,my);paint(null,'#73dfa8',5,passed)
  }else{
   c.save();c.beginPath();c.rect(0,32,mx,70);c.clip();paint(null,'#73dfa8',5,route);c.restore()
@@ -10426,7 +10517,12 @@ function drawMap(u){
  for(let i=1;i<placed.length;i++){
   const [x,y]=placed[i];oval(x,y,duel?7.3:5.5,duel?7.3:5.5,'#ff744a','#180e1a',1.6);oval(x,y,2,2,'#fff0c9')
  }
- at(mx,my);poly([-9,-9,12,0,-9,9,-6,0],acid,'#092129',2.2);end();end()
+ at(mx,my);
+ if(course===2&&me.d>=sunsetTurn.start-68&&me.d<=sunsetTurn.end+80){
+  const [u,v]=xy(me.d-5),[r,h]=xy(me.d+5);
+  c.rotate(Math.atan2(h-v,r-u))
+ }
+ poly([-9,-9,12,0,-9,9,-6,0],acid,'#092129',2.2);end();end()
 }
 // In the driver's seat the body is hidden. Use the authoritative effect timers
 // for edge cues without rolling the camera or covering the racing line.
