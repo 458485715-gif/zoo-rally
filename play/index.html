@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta name="rally-build" content="406a43438ae332"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
+<html lang="zh-CN"><head><meta name="rally-build" content="429fe9b26e2a71"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
 <style>
 *{box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}html,body,main{margin:0;width:100%;height:100%;overscroll-behavior:none;overflow:hidden;background:#72def9}main{position:fixed;inset:0;width:100%;height:100dvh;max-height:var(--visible-h,100%);max-width:var(--visible-w,100%)}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}button{position:absolute;border:0;background:transparent;border-radius:18px;cursor:pointer;padding:0;outline:none}button:focus-visible{outline:4px dashed white;outline-offset:3px}#safe{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
 #boot{position:fixed;inset:0;z-index:10;background:radial-gradient(ellipse at 50% 30%,#22b8ce 0%,#06638a 47%,#042542 100%);display:grid;place-content:center;justify-items:center;font:650 15px system-ui,sans-serif;color:#f8ffff}
@@ -8018,6 +8018,13 @@ const handheld=matchMedia('(pointer:coarse)').matches;
 try{gl=new THREE.WebGLRenderer({canvas:glCanvas,antialias:coastMode||!handheld,alpha:true,powerPreference:'high-performance'})}
 catch(err){document.getElementById('boot')?.remove();stage.innerHTML='<div style="margin:16vh auto;padding:28px;max-width:420px;color:#162c48;background:#fff9e6;border:4px solid;border-radius:26px;font:600 19px/1.7 sans-serif">这台设备没能启动 3D 画面。请用 Safari 或 Chrome 打开游戏，并启用硬件加速后重试。</div>';throw err}
 const world=new THREE.Scene(),cam=new THREE.PerspectiveCamera(50,1,.09,360);
+// On WebGL 1 derivatives are optional. Keep lighting but use vertex normals
+// when the renderer cannot calculate a tangent frame or geometry roughness.
+const hasDerivatives=gl.capabilities.isWebGL2||!!gl.getContext().getExtension('OES_standard_derivatives');
+if(!hasDerivatives){
+ const shaders=THREE.ShaderChunk;
+ shaders.lights_physical_fragment=shaders.lights_physical_fragment.replace(/vec3 dxy\s*=.*dFdx\( nonPerturbedNormal \).*?;/,'vec3 dxy = vec3(0.0);')
+}
 // Coastal light and PBR textures. Embedded CC0 resources from Poly Haven:
 // Umhlanga Sunrise (Greg Zaal), Asphalt 02, Rock Face 03.
 const texLoader=new THREE.TextureLoader();
@@ -8076,7 +8083,10 @@ function sunRig(garage){
  keyLight.shadow.normalBias=garage?.009:.04
 }
 const mat=new THREE.MeshStandardMaterial({roughness:.64,metalness:.055,envMapIntensity:.52}),plain=new THREE.MeshBasicMaterial();
-function makeLit(params){return new THREE.MeshStandardMaterial(params)}
+function makeLit(params){
+ if(!hasDerivatives&&params?.normalMap)params={...params,normalMap:null};
+ return new THREE.MeshStandardMaterial(params)
+}
 const deckMat=makeLit({map:paving,normalMap:aggregate,normalScale:new THREE.Vector2(.59,.59),roughness:.57,metalness:.055,envMapIntensity:.56,color:'#c6cbd4'});
 const apron=new THREE.Mesh(new THREE.PlaneGeometry(65,18),deckMat);
 const auv=apron.geometry.attributes.uv;for(let i=0;i<auv.count;i++)auv.setXY(i,auv.getX(i)*13,auv.getY(i)*3.6);
@@ -8112,7 +8122,7 @@ const cube=batch(new THREE.BoxGeometry(),1850),bubble=batch(new THREE.SphereGeom
 let starShape=new THREE.Shape();for(let i=0;i<10;i++){let a=i*PI/5+PI/2,r=i%2?.54:1;starShape[i?'lineTo':'moveTo'](r*cos(a),r*sin(a))}starShape.closePath();
 const gem=batch(new THREE.ExtrudeGeometry(starShape,{depth:.25,bevelThickness:.09,bevelSize:.065,bevelSegments:1}),80);
 const signalRing=batch(new THREE.TorusGeometry(1,.046,6,48),32,plain);
-const frostShell=batch(rounded(),8,new THREE.MeshPhongMaterial({color:0x7bdeff,transparent:true,opacity:.44,depthWrite:false,flatShading:true,shininess:96}));
+const frostShell=batch(rounded(),8,new THREE.MeshPhongMaterial({color:0x7bdeff,transparent:true,opacity:.44,depthWrite:false,flatShading:hasDerivatives,shininess:96}));
 function matrix(x,y,z,w,h,d,rx,ry,rz){tr.position.set(x,y,z);tr.rotation.set(rx,ry,rz,'YXZ');tr.scale.set(w,h,d);tr.updateMatrix();return tr.matrix}
 function group(x,y,z,ry=0,rx=0,rz=0,k=1){if(!stack[level+1])stack.push(new THREE.Matrix4());stack[level+1].multiplyMatrices(stack[level],matrix(x,y,z,k,k,k,rx,ry,rz));level++}
 function pop(){level--}
@@ -11223,6 +11233,7 @@ function renderPower(o){
 }
 // Direction-based sky keeps the planetary horizon fixed as the track goes inverted.
 const cosmos=new THREE.Mesh(skyShell.geometry,new THREE.ShaderMaterial({
+ extensions:{derivatives:!gl.capabilities.isWebGL2&&hasDerivatives},
  side:THREE.BackSide,depthWrite:false,
  vertexShader:`varying vec3 beam;
  void main(){beam=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -11242,7 +11253,7 @@ const cosmos=new THREE.Mesh(skyShell.geometry,new THREE.ShaderMaterial({
   vec2 k=fract(grid)-vec2(.22+.56*fract(id*34.),.22+.56*fract(id*12.));
   // Integrate tiny stars over the pixel footprint, retaining their total light.
   float sharp=i==0?105.:42.;
-  vec2 area=min(vec2(4.),fwidth(grid));
+  vec2 area=${hasDerivatives?'min(vec2(4.),fwidth(grid))':'vec2(i==0?.14:.33)'};
   float filterScale=1.+sharp*dot(area,area)*.092;
   float intensity=smoothstep(.9,1.,id)*exp(-dot(k,k)*sharp/filterScale)/filterScale;
   sky+=intensity*vec3(.91,.98,1.3);
@@ -11255,7 +11266,7 @@ const cosmos=new THREE.Mesh(skyShell.geometry,new THREE.ShaderMaterial({
   float facing=dot(v,axis);
   float plane=dot(center,axis)/(facing<0.?min(-.0001,facing):max(.0001,facing));
   float ring=length(v*plane-center)/rr;
-  float pixel=clamp(fwidth(ring),.001,.18);
+  float pixel=${hasDerivatives?'clamp(fwidth(ring),.001,.18)':'.012'};
  if(t>0.){
   sky+=vec3(.38,.27,.58)*exp(-max(0.,e-1.)*11.);
   if(e<1.){
