@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta name="rally-build" content="cc302c4a6e319d"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
+<html lang="zh-CN"><head><meta name="rally-build" content="84e24e26fa227a"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
 <style>
 *{box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}html,body,main{margin:0;width:100%;height:100%;overscroll-behavior:none;overflow:hidden;background:#72def9}main{position:fixed;inset:0;width:100%;height:100dvh;max-height:var(--visible-h,100%);max-width:var(--visible-w,100%)}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}button{position:absolute;border:0;background:transparent;border-radius:18px;cursor:pointer;padding:0;outline:none}button:focus-visible{outline:4px dashed white;outline-offset:3px}#safe{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
 #boot{position:fixed;inset:0;z-index:10;background:radial-gradient(ellipse at 50% 30%,#22b8ce 0%,#06638a 47%,#042542 100%);display:grid;place-content:center;justify-items:center;font:650 15px system-ui,sans-serif;color:#f8ffff}
@@ -1695,6 +1695,8 @@ function createCoastStudy(noiseTex){
    }else if(mod(i,seaSide?2:5)===(seaSide?0:2))stamp(flag,0,0,0,.966+.084*sin(i),seaSide?.09:2.71);
    pop()
   }
+  const [cliffX,,cliffZ]=loc(z,-25);
+  if(!roadClear(cliffX,cliffZ,21))return;
   anchor(z,-17.922,0);
   const h=5.47+2.05*sin(i*.412)+1.56*cos(i*1.16),auburn=mod(i,3)===0?'#dc8552':'#e89453';
   rockAt(auburn,-3,-2,0,7.64,h+2.2,8.44,i*.269,-.083);
@@ -1722,25 +1724,52 @@ function createCoastStudy(noiseTex){
   pop()
  }
  function horizon(d){
+  if(d>bay.end-228&&d<bay.merge+56){
+   // A lighthouse, sandstone arch and speedboat identify the bridge entrance.
+   const [bx,,bz]=loc(1660,103);
+   beacon(bx,bz,-7,1.88,4);
+   const [ax,ay,az]=loc(bay.end-15);
+   group(ax,ay,az,-heading(bay.end-15));
+   for(const s of [-1,1]){
+    rockAt('#d37746',s*15,-.51,0,5.44,11.78,5.43,s*.13);
+    rockAt('#f39951',s*12.43,7.27,0,3.67,4.42,4.36,s*.11);
+    rockAt('#ec8a4a',s*6.47,11.39,-.53,7.5,3.53,4.65,s*.18);
+    put(shrubs,'#82b447',s*5.26,14.37,.54,5.86,1.35,3.4)
+   }
+   pop();
+   const [x,,z]=bayMid(1625,true),t=mod(elapsed*18,144);
+   group(x+84-t,-6.52+.11*sin(elapsed*4),z+3,0,0,-.06);
+   put(crest,'#fcffee',4,-.36,0,6.4,1.45,1,-PI*.5);
+   for(const s of [-1,1])put(crest,'#d9ffff',7,-.34,s*2.1,6.88,.53,1,-PI*.5,-s*.24);
+   ell('#ff6037',0,0,0,4.9,.93,1.74);
+   ell('#fffae2',0,.48,0,4.72,.66,1.7);
+   rub('#177dac',.49,1.31,0,3.72,1.32,2.48);
+   rub('#ffeecc',.59,2,0,4.22,.19,2.71);
+   pop()
+  }
   for(let n=floor(d/103)-1;n<=floor(d/103)+2;n++){
-   const z=103*n+61;
-   const off=51+18.77*sin(n*4.72);
-   yachtAt(center(z)+off,-7,-z,1.118+.417*cos(n*3),n);
-   yachtAt(center(z)+off+22,-7,-z-19,.772+.191*sin(n),n+.5)
+   const station=103*n+61;
+   const [x,,z]=loc(station,51+18.77*sin(n*4.72));
+   if(roadClear(x,z,19))yachtAt(x,-7,z,1.118+.417*cos(n*3),n);
+   if(roadClear(x+22,z-19,19))yachtAt(x+22,-7,z-19,.772+.191*sin(n),n+.5)
   }
   for(let n=floor(d/182)-1;n<=floor(d/182)+1;n++){
-   const z=182*n+115;
-   if(z<d-139||z>d+253)continue;
-   beacon(71+12*sin(n*1.7),-z,-7,1.251+.126*sin(n),n);
-   if(z+82<d+233)ridge(138,-7,-z-82,1.939,n)
+   const station=182*n+115;
+   if(station<d-139||station>d+253||abs(station-1660)<200)continue;
+   const [x,,z]=loc(station,71+12*sin(n*1.7));
+   if(roadClear(x,z,35))beacon(x,z,-7,1.251+.126*sin(n),n);
+   const [u,,v]=loc(station+82,138);
+   if(station+82<d+233&&roadClear(u,v,45))ridge(u,-7,v,1.939,n)
   }
   for(let i=floor(d/66)-1;i<floor(d/66)+5;i++){
-   const z=66*i;
-   if(z<d-79||z>d+292)continue;
+   const station=66*i;
+   if(station<d-79||station>d+292)continue;
    for(const side of [-1,1]){
     const seaSide=side===1;
-    const x=seaSide?204:-140-11*cos(i*2.2),h=(seaSide?12:23)+(seaSide?4:9)*sin(i*4.1);
-    for(let j=0;j<3;j++)rockAt(j%2?'#9696aa':'#b3a596',x+17*sin(i+j),-11,-z+j*17,29.8+j*1.56,h*(1+.33*cos(11*j)),34,i+j*.8)
+    const [x,,z]=loc(station,seaSide?204:-140-11*cos(i*2.2));
+    if(!roadClear(x,z,86))continue;
+    const h=(seaSide?12:23)+(seaSide?4:9)*sin(i*4.1);
+    for(let j=0;j<3;j++)rockAt(j%2?'#9696aa':'#b3a596',x+17*sin(i+j),-11,z+j*17,29.8+j*1.56,h*(1+.33*cos(11*j)),34,i+j*.8)
    }
   }
  }
@@ -4724,32 +4753,36 @@ function makePostcards(parts,stamp,cloudTex,baseSky,tile,asphalt){
    return
   }
   if(i===2&&d>sunsetTurn.start-206&&d<sunsetTurn.end+155){
-   for(const block of sunsetBlocks)stamp(city,...block)
+   for(const block of sunsetBlocks)if(roadClear(block[0],block[2],36))stamp(city,...block)
   }
   for(let n=floor(d/38)-1;n<=floor(d/38)+6;n++){
    const z=n*38+7,alt=heightAt(z),base=center(z),fork=splitAt(z)||splitAt(z+18)||splitAt(z-18),s=mod(n,2)?1:-1;
    const x=base+s*(fork?68:29+4.09*cos(n));
    if(i===1){
-    if(mod(n,3)){
-     stamp(balloons[mod(n,2)],x,alt+5.238+4.3*sin(n*5.11)+.834*sin(T+n),-z,3.717+1.487*sin(n*1.81),n+T*.091,.099*cos(n+T))
-    }else aerie(x,alt+1,-z,4.832,.328*s);
-    stamp(banks[i],base-s*36,alt-5+sin(n*12),-z,4.252);
-    stamp(banks[i],x,alt-8,-z,5.073);
+    const [bx,,bz]=loc(z,x-base),[ox,,oz]=loc(z,-s*36);
+    if(freeInSky(bx,bz,26)){
+     if(mod(n,3)){
+      stamp(balloons[mod(n,2)],bx,alt+5.238+4.3*sin(n*5.11)+.834*sin(T+n),bz,3.717+1.487*sin(n*1.81),n+T*.091,.099*cos(n+T))
+     }else aerie(bx,alt+1,bz,4.832,.328*s-heading(z));
+     stamp(banks[i],bx,alt-8,bz,5.073)
+    }
+    if(freeInSky(ox,oz,26))stamp(banks[i],ox,alt-5+sin(n*12),oz,4.252);
    }else if(i===2){
     if(z>sunsetTurn.start-163&&z<sunsetTurn.end+112)continue;
-    const angle=z>=sunsetTurn.end?exitTurn:0;
+    const angle=sunsetYaw(z);
     for(let j of [-1,1]){
      const [cx,cz]=sunsetSide(z,j*sunsetSetback(z,j,fork?82:53));
-     stamp(city,cx,alt+6+6.7*cos(11*n+j),cz,6.883+.869*cos(n*9+j),-.22*j-angle)
+     if(roadClear(cx,cz,38))stamp(city,cx,alt+6+6.7*cos(11*n+j),cz,6.883+.869*cos(n*9+j),-.22*j-angle)
     }
     if(n%2){
      const [vx,vz]=sunsetSide(z,s*sunsetSetback(z,s,Math.abs(x-base)));
-     stamp(viaduct,vx,alt+.46,vz,5.55,s*1.34-angle)
+     if(roadClear(vx,vz,29))stamp(viaduct,vx,alt+.46,vz,5.55,s*1.34-angle)
     }
    }else{
-    stamp(cane,x,alt+1.786,-z,4.88,s<0?.163:PI-.163,s*.22);
-    stamp(pastries[mod(n,2)],base-s*(fork?74:37),alt+6+5*cos(4*n)+1.12*sin(T*.788+n),-z-6,3.26+cos(n),.465*s,T*.15+n);
-    if(mod(n,3)===0)stamp(sugarTower,x+s*22,alt-5,-z-17,6.338)
+    const [cx,,cz]=loc(z,x-base),[px,,pz]=loc(z,-s*(fork?74:37)),[tx,,tz]=loc(z,x-base+s*22);
+    if(roadClear(cx,cz,19))stamp(cane,cx,alt+1.786,cz,4.88,(s<0?.163:PI-.163)-heading(z),s*.22);
+    if(roadClear(px,pz,18))stamp(pastries[mod(n,2)],px,alt+6+5*cos(4*n)+1.12*sin(T*.788+n),pz,3.26+cos(n),.465*s,T*.15+n);
+    if(mod(n,3)===0&&roadClear(tx,tz,23))stamp(sugarTower,tx,alt-5,tz,6.338)
    }
   }
  }
@@ -4798,12 +4831,12 @@ const sunsetBends=[
 sunsetTurn.end=sunsetBends[sunsetBends.length-1].to;
 sunsetTurn.span=sunsetTurn.end-sunsetTurn.start;
 const sunsetAt=d=>d>sunsetTurn.start?d+sunsetTurn.span:d;
-const tracks=[{title:'椰子湾',len:2520,tag:'COCONUT BAY',hint:'跨海近道'},{title:'云端飞跃',len:2800,tag:'SKYLINE GP',hint:'云上连跳'},{title:'落日双轨',len:3240+sunsetTurn.span,tag:'SUNSET SPLIT',hint:'连续急弯'},{title:'失重星环',len:3660,tag:'ORBIT RUSH',hint:'内壁螺旋'},{title:'糖果空港',len:3960,tag:'CANDY PORT',hint:'糖翼捷径'}];
+const tracks=[{title:'椰子湾',len:2520,tag:'COCONUT BAY',hint:'跨海近道'},{title:'云端飞跃',len:2800,tag:'SKYLINE GP',hint:'云上连跳'},{title:'落日双轨',len:3240+sunsetTurn.span,tag:'SUNSET SPLIT',hint:'连续急弯'},{title:'失重星环',len:3660,tag:'ORBIT RUSH',hint:'内壁螺旋'},{title:'糖果空港',len:3960,tag:'CANDY PORT',hint:'糖果工厂'}];
 const startTrack=Number(new URLSearchParams(location.search).get('track'))-1;
 let course=Number.isInteger(startTrack)&&tracks[startTrack]?startTrack:([0,1,2,3,4][+storeGet('course',0)]||0),lengthM=tracks[course].len;
 if(lookLi&&studioDriver){pick=Number(studioDriver[1]??1);course=0;lengthM=tracks[0].len}
 function selectCourse(i){course=i;lengthM=tracks[i].len;save('course',i);chime(3+i*3);redrawUI=true}
-const bestKey=()=>course===1?'bestCloudRelay':course===2?'bestSunsetCut'+lengthM:course===4?'bestCandyDrop2':course===3?'bestInsideCoil4':'bestLong1_'+course;
+const bestKey=()=>'bestRoute18_'+course+'_'+lengthM;
 const cruise=25.7*1.5, nitroGain=15*2, nitroSeconds=2.36*1.5, wheelGain=nitroGain*1.5;
 let layoutDirty=true;
 let displayMode=clamp(Number(storeGet('layout',0))||0,0,2),turnScreen=0;
@@ -5068,7 +5101,7 @@ function previewRoute(x,y,u){
  at(x,y,u);
  rect(0,0,width,h,'#062541ec',14,'#f6fcff99',1.3);
  label((lengthM/1000).toFixed(2)+' km',tab/2+3,h*.33,port?15:19,'#fff8e8');
- label(['跨海窄桥','金台连跳','内弯近道','四圈螺旋','糖翼双线'][course],tab/2+3,h*.705,port?13:16,'#76eddb');
+ label(['跨海窄桥','金台连跳','内弯近道','四圈螺旋','糖果工厂'][course],tab/2+3,h*.705,port?13:16,'#76eddb');
  line(tab,9,tab,h-9,'#c9eff44d',1);
  at(tab+13-18*k,h/2-62*(h-17)/40,k,0,(h-17)/40);
  paint(null,'#419dbc',4.5,lower);paint(null,'#07182a',7,route);paint(null,'#fff5d3',3.4,route);
@@ -5078,9 +5111,9 @@ function previewRoute(x,y,u){
  end();
  const sy=d=>h/2+(xy(d)[1]-62)*(h-17)/40;
  oval(tab+13,sy(0),5,5,'#53ffcf','#063449',1.7);
- const fy=clamp(sy(lengthM),12,h-8);
- line(width-20,fy+5,width-20,fy-8,white,1.7);
- for(let a=0;a<3;a++)for(let b=0;b<2;b++)rect(width-19+a*4,fy-8+b*4,4,4,(a+b)%2?'#0d2133':white,0);
+ const fy=clamp(sy(lengthM),12,h-8),fxEnd=tab+13+(xy(lengthM)[0]-18)*k;
+ line(fxEnd,fy+5,fxEnd,fy-8,white,1.7);
+ for(let a=0;a<3;a++)for(let b=0;b<2;b++)rect(fxEnd+1+a*4,fy-8+b*4,4,4,(a+b)%2?'#0d2133':white,0);
  end()
 }
 function menu(){
@@ -5258,7 +5291,7 @@ room.innerHTML=`<style>
 #duel-room[data-turn="1"] .versus,#duel-room[data-turn="1"] .tip,#duel-room[data-turn="1"] .course{margin:4px 0}
 #duel-room[data-turn="-1"] .ways{grid-template-columns:1fr}
 #duel-room[data-turn="-1"] .course{position:static}
-</style><button id="duel-close" aria-label="关闭房间">×</button><h2><em>多人PVP</em> <span style="font:600 12px system-ui;color:#a9c4df">联机 12</span></h2><section></section>`;
+</style><button id="duel-close" aria-label="关闭房间">×</button><h2><em>多人PVP</em> <span style="font:600 12px system-ui;color:#a9c4df">联机 18</span></h2><section></section>`;
 document.body.append(room);
 const pane=room.querySelector('section');
 function closeDuel(){
@@ -5317,7 +5350,7 @@ function skillInfo(id,role){
  const a=animals[id];
  return '<div><b>'+role+' · '+a[6]+' '+a[8]+'秒</b><span>'+a[7]+(id===5?'':' <strong class="perk">命中加速'+hitBoost[hitType[id]]+'秒</strong>')+'</span></div>'
 }
-const protocol='racing16',emptySeat=()=>({id:null,ready:false});
+const protocol='racing18',emptySeat=()=>({id:null,ready:false});
 const validDriver=i=>Number.isInteger(i)&&i>=0&&i<animals.length;
 function sendDuel(msg,to){
  const r=duel;if(!r||r.left)return;
@@ -5379,7 +5412,7 @@ function updateHelper(r,enabled){
  };
  listen()
 }
-const guestMessages=new Set(['join','ping','driver','ready','loaded','again','askDraft','pause','resume','key','skill','loot','landBoost','boost','bye']);
+const guestMessages=new Set(['join','ping','driver','ready','loaded','again','askDraft','pause','resume','key','skill','landBoost','boost','bye']);
 function relayMessage(r,p,m,bind){
  const [op,id,data]=m;
  if(op!=='route'&&op!=='unroute')return false;
@@ -5535,7 +5568,7 @@ async function connectDuel(host,code,mode='fresh',pool=0,retry=0){
   if(duel!==r||r.phase!=='link')return;
   if(retry<2)return reconnect(false,code,pool,2);
   if(via)return reconnect(false,code,pool,3);
-   fail('无法连接房主和房内车手。请让房主保持游戏在前台，确认大家已刷新至联机 12。')
+   fail('无法连接房主和房内车手。请让房主保持游戏在前台，确认大家已刷新至联机 18。')
  }
  if(!host)linkStatus((quick?'匹配到车手':'正在加入房间 '+code)+(via?'，尝试由房内车手转接…':retry?'，正在重试…':'…'));
  function reconnect(asHost,nextCode,nextPool,nextRetry){
@@ -5705,7 +5738,6 @@ function duelMessage(r,m,p){
  if(op==='key'&&(v===1||v===0||v===-1)){d.input=v;d.lastInput=performance.now();return}
  if(scene!=='race'||a.finish)return;
  if(op==='skill'&&!a.cool&&!usePower(a))sendDuel(['miss'],p.line);
- if(op==='loot'&&a.loot===v)useLoot(a);
  if(op==='landBoost'&&Number.isFinite(v)&&v<=elapsed+.01&&elapsed-v<=.32)catchLanding(a,v);
  if(op==='boost'&&d.fuel>=.999&&!disabled(a)&&!inRecovery(a)){d.fuel=0;ignite(a)}
 }
@@ -5957,8 +5989,8 @@ function otherDrivers(dt){
 
 
 
-const carFields='d x v vx bump air duration peak boost jumps finish nitros slam zap flip knock flat rebound cool uses hits ice spin immune roll ball ricochet jet splash washed land stun rings streak bestRun shock cheer chain shove kickD kickX orb blow perfect drops fall recovery push slideDir stunt skims tricks gates loot shield turbo hitMask transfer'.split(' ');
-carFields.push('touchdown','caught','sparkAt','sparkId','cuts','pole','poleRun');
+const carFields='d x v vx bump air duration peak boost jumps finish nitros slam zap flip knock flat rebound cool uses hits ice spin immune roll ball ricochet jet splash washed land stun rings streak bestRun shock cheer chain shove kickD kickX orb blow perfect drops fall recovery push slideDir stunt skims tricks gates shield turbo hitMask'.split(' ');
+carFields.push('touchdown','caught','sparkAt','sparkId','cuts','pole','poleRun','paint');
 const powerFields='x z age life speed x0 z0 y0 time hit'.split(' ');
 const powerNames=['burst','wave','ice','banana','acorn','waterball','bolt','frostTrail'];
 carFields.push('skid','launchAt','launchEnd','hopStep','glide','froze','peels','peelDelay','ramCount','tow');
@@ -5997,7 +6029,7 @@ function applyDuelFrame(r,m){
  const gaps=course===4?riftRoutes:course===2?splits:course===1?skyPaths:jumpsForTrack(),gap=i=>Number.isInteger(i)?gaps[i]||null:null;
  const old=scene,before=Math.ceil(count),nitros=me.nitros,disabledBefore=disabled(me);
  const heard=cars.map(a=>[a.uses,a.hits,a.cheer,a.hopStep||0,a.peels||0]);
- const prevLoot=me.loot,prevCatch=me.caught,prevSkid=me.skid;
+ const prevCatch=me.caught,prevSkid=me.skid,prevPaint=me.paint;
  const strikes=Array.isArray(m[9])?m[9]:null;
  if(scene!==state){releaseControls();redrawUI=true;r.wantDraft=r.peerDraft=false}
  scene=state;count=t;elapsed=e;bottle=f;draft=d;
@@ -6017,6 +6049,7 @@ function applyDuelFrame(r,m){
  if(old!=='end'&&scene==='end'){chime(9)}
  if(state==='race'&&me.skims>r.seenSkims){spray(10);chime(6);say('擦身加速！ × '+me.skims,1)}
  r.seenSkims=me.skims;
+ if(state==='race'&&course===2&&me.paint&&me.paint!==prevPaint)sweepFeedback(me);
  // Counters survive frame coalescing and do not replay sounds on repeated packets.
  let struck=false;
  cars.forEach((a,i)=>{
@@ -6047,7 +6080,6 @@ function applyDuelFrame(r,m){
   hitFeedback(cars[from],cars[to],id,reward===1);
   if(cars[to]===me)struck=true
  }
- if(scene==='race'&&prevLoot!==me.loot)lootSound(me.loot||prevLoot,!me.loot);
  if(me.skid>0&&!prevSkid)tone(640,.27,'sine',.09,165);
  if(prevCatch!==2&&me.caught===2){spray(12);chime(8);say('漂亮落地！免费加速 0.8 秒',.8)}
  if(nitros<me.nitros){tone(114,.75,'triangle',.122,844);spray(22);say('涡轮全开！')}
@@ -6061,6 +6093,11 @@ function guestRender(dt){
  cars.forEach((a,i)=>{
   if(a.finish||disabled(a))return;
   let z=r.poses[i][0]+a.v*lag;
+  if(!course){
+   const prev=r.poses[i][0];
+   if(splitAt(prev))z=min(bay.merge-.0001,prev+a.v*lag/bayMetric[+!!a.low][floor(prev)]);
+   else if(prev<bay.end&&z>=bay.end)z=bay.end-.0001
+  }
   if(course===1){
    if(a.flight){
     z=min(z,a.flight.end-.0001);
@@ -6076,6 +6113,12 @@ function guestRender(dt){
    else if(g)z=min(z,g.merge-.0001);
    else for(const cut of sunsetCuts)if(prev<cut.end&&z>=cut.end)z=cut.end-.0001;
    if(a.flight)z=min(z,a.flight.end-.0001)
+  }
+  if(course===4){
+   // No guest may choose a different branch before receiving the host frame.
+   const prev=r.poses[i][0],g=splitAt(prev);
+   if(g)z=min(g.merge-.0001,prev+a.v*lag/portStep(prev,g,!!a.low));
+   else for(const fork of rifts)if(prev<fork.end&&z>=fork.end)z=fork.end-.0001
   }
   a.d=min(lengthM-.001,z);
   a.x=clamp(r.poses[i][1]+a.vx*lag,-1,1)
@@ -6093,7 +6136,7 @@ function pause(){
 function home(){tyreContact();raceSound?.reset();recital?.reset();if(duel||room.open)closeDuel();fx=[];scene='menu';help=false;keys={};touches={};redrawUI=true;choosing=T}
 function resume(){if(duel&&!duel.host){sendDuel(["resume"]);return}if(duel)duel.wantDraft=duel.peerDraft=false;scene=prev;redrawUI=true}
 function overlay(){
- if(help)modal('比赛怎么玩','PVE 单人六车 · 多人PVP 2–3 人',['① 右手按 ◀ ▶ 转向，松手回正','② 左手点加速，充满后可以再用','③ 攻击命中后加速，每次出招限一次',course===4?'④ 走金桥抢速，踩粉色糖翼飞越布丁':course===3?'④ 沿螺旋内壁跑，左右换边穿磁环':course===2?'④ 绿桥抄近道，下层踩跳台回上层':course?'④ 躲摆锤，后半程金环冲刺、蓝环补气':'④ 半程向右上窄桥，左右绕开浮标',course===4?'落地亮圈时点加速 · 免费冲刺':'被击飞后亮圈时点加速 · 免费冲刺'],[['我知道了',()=>help=false],['引擎录音来源',()=>window.open('./sound/credits.html','_blank','noopener')]]);
+ if(help)modal('比赛怎么玩','PVE 单人六车 · 多人PVP 2–3 人',['① 右手按 ◀ ▶ 转向，松手回正','② 左手点加速，充满后可以再用','③ 攻击命中后加速，每次出招限一次',course===4?'④ 金桥抢速，蓝桥进工厂躲压模':course===3?'④ 沿螺旋内壁跑，左右换边穿磁环':course===2?'④ 绿桥抄近道，下层踩跳台回上层':course?'④ 躲摆锤，后半程金环冲刺、蓝环补气':'④ 半程向右上窄桥，左右绕开浮标',course===4?'落地亮圈时点加速 · 免费冲刺':'被击飞后亮圈时点加速 · 免费冲刺'],[['我知道了',()=>help=false],['引擎录音来源',()=>window.open('./sound/credits.html','_blank','noopener')]]);
  else if(scene==='pause'&&duel)duelPause();
  else if(scene==='pause')modal('中场歇一歇',tracks[course].title,[animals[pick][0]+' '+animals[pick][1]+'  ·  '+animals[pick][6],'使用道具 '+me.uses+' 次 · 飞跃 '+me.jumps+' 次','目前第 '+rank()+' 名'],[['继续比赛',resume],['回到车库',home]]);
  else if(scene==='end'&&duel)duelResult();
@@ -6109,7 +6152,7 @@ function start(){
  const rivals=animals.map((_,id)=>id).filter(id=>id!==pick);
  for(let i=rivals.length-1;i>0;i--){const j=floor(Math.random()*(i+1));[rivals[i],rivals[j]]=[rivals[j],rivals[i]]}
  const grid=duel?duel.slots.map(s=>s.id):[pick,...rivals.slice(0,5)];
- for(let i=0;i<grid.length;i++)cars.push({id:grid[i],slot:duel?i:grid[i],d:duel?0:[0,8,10,12,-2,-3][i],x:duel?(grid.length===3?(i-1)*.62:i?.38:-.38):[0,-.64,0,.64,-.67,.67][i],v:0,vx:0,bump:0,air:0,duration:1,peak:0,flight:null,boost:0,jumps:0,cuts:0,pole:0,poleRun:0,target:[0,-.64,0,.64,-.67,.67][i],next:2.6,base:cruise-.32+[0,.41,.53,.68,.82][course]+rand()*1.35,finish:0,cd:0,nitros:0,slam:false,zap:0,flip:0,knock:0,flat:0,rebound:0,block:null,cool:0,nitroAt:4.1+i*.94,passUntil:0,passLane:0,think:3+i*1.18,uses:0,hits:0,ice:0,spin:0,immune:0,roll:0,ball:0,ricochet:0,jet:0,splash:0,washed:0,land:0,stun:0,rings:0,streak:0,bestRun:0,shock:0,cheer:0,cheered:-1,chain:0,struck:0,shove:0,kickD:0,kickX:0,orb:0,blow:0,perfect:0,low:null,drops:0,fall:0,recovery:0,stunt:0,skims:0,tricks:0,gates:0,loot:0,shield:0,turbo:0,lootAt:0});
+ for(let i=0;i<grid.length;i++)cars.push({id:grid[i],slot:duel?i:grid[i],d:duel?0:[0,8,10,12,-2,-3][i],x:duel?(grid.length===3?(i-1)*.62:i?.38:-.38):[0,-.64,0,.64,-.67,.67][i],v:0,vx:0,bump:0,air:0,duration:1,peak:0,flight:null,boost:0,jumps:0,cuts:0,paint:0,pole:0,poleRun:0,target:[0,-.64,0,.64,-.67,.67][i],next:2.6,base:cruise-.32+[0,.41,.53,.68,.82][course]+rand()*1.35,finish:0,cd:0,nitros:0,slam:false,zap:0,flip:0,knock:0,flat:0,rebound:0,block:null,cool:0,nitroAt:4.1+i*.94,passUntil:0,passLane:0,think:3+i*1.18,uses:0,hits:0,ice:0,spin:0,immune:0,roll:0,ball:0,ricochet:0,jet:0,splash:0,washed:0,land:0,stun:0,rings:0,streak:0,bestRun:0,shock:0,cheer:0,cheered:-1,chain:0,struck:0,shove:0,kickD:0,kickX:0,orb:0,blow:0,perfect:0,low:null,drops:0,fall:0,recovery:0,stunt:0,skims:0,tricks:0,gates:0,shield:0,turbo:0});
  effects=[];
  hornTime=-10;me=cars[0];
  if(course){
@@ -6126,7 +6169,6 @@ function start(){
   for(const g of fireJumps)if(g.arch!=null)items.push({z:g.z+g.len*.49,x:g.arch,type:'skyGate',got:0,g})
   for(const [i,z] of dragonLocks.entries())items.push({type:'jaw',z,x:0,got:0,index:i});
   for(const g of rifts)for(const [index,pad] of g.pads.entries())items.push({type:'rail',z:g.end+pad[0],x:pad[1],got:0,index,g});
-  chestRows.forEach(([z,layout])=>items.push({type:'chests',z,x:0,got:0,layout}));
  }else if(course===3){
   for(const [z,x] of orbitGates){
    const g=orbitGlides.find(v=>v.z<z&&z<v.end),p=g?(z-g.z)/g.len:0;
@@ -6136,9 +6178,9 @@ function start(){
   for(const [z,x] of [[120,.18],[767,-.26],[920,.39],[1573,-.3],[1712,.23]])items.push({z,x,type:'roller',got:0})
  }else if(course===2){
   // Clear run-ups to the two ground cuts, and no hazard on a landing.
-  for(const [z,x] of [[105,-.19],[594,.39],[1082,-.37],[1463,.24],[2292,-.31],[2777,.31],[3313,-.21],[3721,-.43]])items.push({type:'roller',z,x,got:0});
-  for(const [z,x] of [[530,-.12],[1020,.11],[2704,.22],[3656,-.16]])items.push({z,x,type:'cargo',got:0});
-  for(const z of [1530,2832])items.push({z,x:0,type:'drone',got:0})
+  for(const [z,x] of [[49,-.19],[763,.39],[1463,.24],[2300,-.31],[3505,-.21],[3721,-.43]])items.push({type:'roller',z,x,got:0});
+  for(const [z,x] of [[850,-.12],[1408,.11],[3656,-.16]])items.push({z,x,type:'cargo',got:0});
+  for(const z of [1530,3568])items.push({z,x:0,type:'drone',got:0})
  }else{
   for(const [z,x] of [[591,-.22],[1257,.24]])items.push({z,x,type:'cargo',got:0});
   for(const [z,rate,phase] of [[91,1.48,1.05],[292,1.74,-.81],[850,2.02,.33]])items.push({z,rate,phase,type:'hammer',x:0,got:0});
@@ -6146,17 +6188,17 @@ function start(){
  }
  // Each return has its own rhythm, with clear landings and run-ups.
  if(course===0){
-  for(const [z,x] of [[1538,-.58],[1703,.16],[1842,-.56],[1997,.43],[2192,.06],[2305,-.62],[2441,.34]])items.push({type:'pad',z,x,got:0});
-  for(const [z,pass] of [[1632,-1],[2115,1]])items.push({type:'wall',z,pass,x:-pass*.155,got:0});
-  for(const z of [1578,1911,2029,2371])items.push({type:'hay',z,x:0,got:0})
+  for(const [z,x] of [[1318,-.58],[1486,.48],[1842,-.56],[1997,.43],[2192,.06],[2305,-.62],[2441,.34]])items.push({type:'pad',z,x,got:0});
+  for(const [z,pass] of [[1379,-1],[2115,1]])items.push({type:'wall',z,pass,x:-pass*.155,got:0});
+  for(const z of [1437,1911,2029,2371])items.push({type:'hay',z,x:0,got:0})
  }else if(course===1){
   for(const [z,x] of [[1717,.34],[1508,-.28]])items.push({z,x,type:'cargo',got:0});
   for(const [z,rate,phase] of [[1754,1.75,.72],[2066,2.13,-.47],[2376,2.2,1.54]])items.push({z,rate,phase,type:'hammer',x:0,got:0});
   for(const z of [259,893])items.push({z,x:0,type:'drone',got:0})
  }else if(course===3){
-  for(const [z,x] of [[1970,-.32],[2366,.21],[2731,-.45],[3208,.36],[3548,-.22]])items.push({z,x,type:'roller',got:0})
+  for(const [z,x] of [[1970,-.32],[2366,.21],[2731,-.45],[3208,.36],[3572,-.35]])items.push({z,x,type:'roller',got:0})
  }
- if(!course)for(const [z,x] of [[1345,.76],[1420,-.76]])items.push({type:'buoy',z,x,low:bay,got:0});
+ if(!course)for(const [z,x] of [[1615,.76],[1706,-.76]])items.push({type:'buoy',z,x,low:bay,got:0});
  // Stations are shared by all racers. Once the lead car is close, the
  // destination is fixed so pursuing players can read the same line.
  if(course===1){
@@ -6167,7 +6209,7 @@ function start(){
   }
  }
  if(course===3)for(const o of items){
-  if(o.type==='hoop'&&!o.relay&&[372,845,1368,1650,2568,3431].includes(o.z)){
+  if(o.type==='hoop'&&!o.relay&&[372,845,1368,1650,2568].includes(o.z)){
    o.swing=.58;o.lead=52
   }
   if(o.type==='hoop'&&o.alt){
@@ -6175,12 +6217,8 @@ function start(){
    o.pair=g;o.exit=o.z>g.z+g.len/2;o.swing=.32;o.lead=o.z-g.z+31
   }
  }
- if(course===2||course===4){
-  const candy=course===4;
-  for(const g of candy?rifts:sunsetFlights){
-   items.push({type:'switchJump',g,z:g.end+(candy?134:82),span:candy?91:70,
-    x:0,got:0,swing:candy?.56:.62,lead:candy?73:56})
-  }
+ if(course===2)for(const g of sunsetFlights){
+  items.push({type:'switchJump',g,z:g.end+82,span:70,x:0,got:0,swing:.62,lead:56})
  }
  // Each optional airborne line clears one pudding on the ordinary lane.
  if(course===4)for(const [z,end,side] of [[872,982,-1],[3158,3286,1]]){
@@ -6222,7 +6260,7 @@ const flights=[
  for(const [span,peak,x] of legs){
   const from=prev.end,end=from+span,kick=from+Math.round(span*.41);
   const next=prev.follow={z:from,end,len:span,h:peak,lane:x,wind:0,index,sky:true,leg:prev.leg+1,total:g.total};
-  next.kicker={...next,z:kick,len:end-kick,h:peak*.49,launchLane:-prev.lane*.9,rescue:true};
+  next.kicker={...next,z:kick,len:end-kick,h:peak*.49,launchLane:-Math.sign(prev.lane)*.555,rescue:true};
   prev=next
  }
  return g
@@ -6238,33 +6276,104 @@ for(const g of skyLegs){
 // Index all flight states in the exact same order for the host and guests.
 const skyPaths=[...skyLegs,...skyLinks.map(g=>g.kicker),...skyLegs.filter(g=>g.descent).map(g=>g.descent)];
 const skyRadius=g=>g.follow?(g.index===1?.36:g.leg===1?.32:.29):.31;
-// Precompute gentle launch and landing approaches on the horizontal and vertical axes.
+// Each bend is [entry metre, exit metre, signed change of heading in degrees].
+// Integrate the midpoint tangent. A reversal must not collapse the forward axis.
+function planPath(turns,length){
+ const line=new Float32Array((length+1)*3);
+ let x=0,z=0,prev=0;
+ for(let d=1;d<=length;d++){
+  let degrees=0;
+  for(const [lo,hi,delta,p=.18] of turns){
+   if(d<=lo)break;
+   if(d>=hi){degrees+=delta;continue}
+   const t=(d-lo)/(hi-lo),r=min(t,1-t);
+   const s=(r<p?r*r*(1-r/(3*p))/p:r-p/3)/(1-2*p/3);
+   degrees+=delta*(t>.5?1-s:s)
+  }
+  const yaw=degrees*PI/180,mid=(yaw+prev)*.5;
+  x+=sin(mid);z-=cos(mid);
+  const k=d*3;
+  line[k]=x;line[k+1]=z;line[k+2]=prev=yaw
+ }
+ return function(d,axis){
+  if(d<0)return axis===1?-d:0;
+  if(d>=length){
+   const k=length*3,yaw=line[k+2];
+   return line[k+axis]+(d-length)*(axis===0?sin(yaw):axis===1?-cos(yaw):0)
+  }
+  const i=floor(d),k=i*3+axis;
+  return mix(line[k],line[k+3],d-i)
+ }
+}
+const cloudPlan=planPath([
+ [30,131,47],[222,298,-72],[298,346,39],[415,470,-17],[555,650,86],
+ [802,920,-133],[982,1044,14],[1067,1137,-23],[1219,1344,135],[1478,1554,47],
+ [1678,1798,-140],[1855,1917,-33],[2018,2125,-128],[2334,2407,-72],
+ [2480,2542,28],[2579,2659,-36]
+],tracks[1].len);
+// Surveyed centre lines. Flatten cubic curves once, then use metre stations
+// for road meshes, predictions, collisions and both versions of the map.
+const coursesXY=(()=>{
+const {PI,sin,cos,hypot,atan2,min,max,round,floor,abs}=Math;
+const R=PI/180,unit=(v)=>hypot(...v),diff=(a,b)=>[a[0]-b[0],a[1]-b[1]],d=(a,b)=>unit(diff(a,b)),add=(a,b)=>[a[0]+b[0],a[1]+b[1]],rot=(p,a)=>[cos(a)*p[0]-sin(a)*p[1],sin(a)*p[0]+cos(a)*p[1]],mul=(p,n)=>[p[0]*n,p[1]*n],lerp=(a,b,t)=>add(mul(a,1-t),mul(b,t)),vec=(a,r=1)=>[cos(a)*r,sin(a)*r];
+function curve(...pts){let out=[pts[0]];for(let q of pts.slice(1)){const a=out[out.length-1];if(q.length==2){out.push(q);continue}const b=q.slice(0,2),c=q.slice(2,4),e=q.slice(4);for(let i=1;i<=200;i++){let t=i/200;out.push(lerp(lerp(lerp(a,b,t),lerp(b,c,t),t),lerp(lerp(b,c,t),lerp(c,e,t),t),t))}}return out}
+function measure(ps){const ds=[0];for(let j=1;j<ps.length;j++)ds.push(ds[ds.length-1]+d(ps[j],ps[j-1]));const L=ds[ds.length-1];const at=s=>{if(s>=L)return ps[ps.length-1];if(s<=0)return ps[0];let i=0,j=ds.length-1;while(j-i>1){const k=(i+j)>>1;if(ds[k]<=s)i=k;else j=k}return lerp(ps[i],ps[j],(s-ds[i])/(ds[j]-ds[i]))};return {L,at,ds}}
+function fit(ps,len,a=0,o=[0,0]){const {L,at}=measure(ps);return Array.from({length:len+1},(_,i)=>add(o,rot(mul(diff(at(i*L/len),ps[0]),len/L),a*R)))}
+const one=fit(curve([0,209],[139,209,180,118,235,139],[340,174,309,325,485,329],[675,333,682,213,584,213],[495,213],[403,213,408,113,488,113],[636,113],[822,113,656,325,816,325],[966,325,803,31,957,31],[1119,31,951,257,1135,257],[1240,257,1260,121,1373,121],[1470,121,1483,216,1586,216],[1760,216]),2520);
+const in3=fit(curve([0,500],[122,500,126,405,233,393],[364,377,457,438,457,310],[457,181,554,176,591,272],[639,396,754,347,708,224],[676,140,703,32,809,32],[936,32,815,194,888,215],[914,222,935,201,976,176],[1054,128]),1620);
+const out3=fit(curve([0,0],[80,80*Math.tan(58*R+atan2(-48,78)),110,152,239,152],[346,152,295,-6,447,-6],[613,-6,500,138,367,201],[252,255,349,348,423,276],[558,149,623,255,659,371],[724,575,848,525,856,419],[866,281,988,310,1016,412],[1041,505,1111,504,1242,504]),1620);
+const o4a=fit(curve([0,200],[120,200,120,175,203,175]),205);
+const o4c=fit(curve([0,0],[130,0,131,-112,260,-112],[394,-112,492,162,651,162],[861,162,913,-206,676,-206],[447,-206,548,254,867,254],[1093,254,943,-97,1177,-97],[1332,-97,1269,114,1430,114]),1898);
+const o4e=fit(curve([0,0],[90,0,77,96,174,96]),192);
+const fiveA=fit(curve([0,135],[142,135,86,295,230,295],[345,295,293,82,403,82]),550);
+const fiveB=fit(curve([0,0],[72,0,79,-75,159,-75],[242,-75,246,0,319,0]),300,0,fiveA[fiveA.length-1]);
+const fiveC=fit(curve([0,0],[120,0,188,75,188,172],[188,338,-111,172,-111,365],[-111,498,110,517,175,432],[220,370,191,325,262,325],[446,325,276,-43,473,-43],[597,-43,511,139,656,139]),1420,0,add(fiveA[fiveA.length-1],[300,0]));
+const fiveD=fit(curve([0,0],[70,0,53,36,107,36],[144,36,125,-22,178,-22],[227,-22,201,36,254,36],[307,36,299,0,341,0]),340,0,fiveC[fiveC.length-1]);
+const fiveE=fit(curve([0,0],[95,0,187,30,187,147],[187,341,-59,118,-59,296],[-59,398,52,398,186,398],[460,398,260,-89,482,-89],[620,-89,483,165,684,165],[849,165]),1350,0,add(fiveC[fiveC.length-1],[340,0]));
+
+function sample(p){
+ const n=p.length-1,heading=new Float64Array(n+1);
+ for(let j=0;j<=n;j++){
+  const [f,x]=diff(p[min(j+1,n)],p[max(0,j-1)]);
+  const a=atan2(x,f),last=heading[j-1]||0;
+  heading[j]=a+2*PI*round((last-a)/(2*PI))
+ }
+ return (z,axis)=>{
+  const i=max(0,min(n-1,floor(z))),u=z-i;
+  if(axis===2)return heading[i]+max(0,min(1,u))*(heading[i+1]-heading[i]);
+  return (axis?-1:1)*(p[i][1-axis]+(p[i+1][1-axis]-p[i][1-axis])*u)
+ }
+}
+const line=(p,n)=>Array.from({length:n},(_,j)=>add(p[p.length-1],[j+1,0]));
+return {bay:sample(one),west:sample(in3),east:sample(out3),orbitStart:sample(o4a),orbitArc:sample(o4c),orbitRamp:sample(o4e),
+ port:sample(fiveA.concat(line(fiveA,300),fiveC.slice(1),line(fiveC,340),fiveE.slice(1))),
+ fork1:sample(fiveB),fork2:sample(fiveD)}
+})();
+const portPlan=coursesXY.port;
+// Heights are independent of yaw. Keep the catch decks and all 25 flight states.
 const skyBed=(()=>{
- const points=[[0,0,42],[121,25,49],[240,30,41],[335,-12,51],[566,-31,43],
- [650,12,57],[811,31,42],[906,-3,48],[1240,-38,58],[1330,15,48],
- [1489,30,54],[1550,6,47],[1686,-28,41],[1790,5,51],[2027,35,42],
- [2110,5,64],[2337,-26,42],[2403,-17,51],[2770,29,44],[2800,30,44]];
- const data=new Float32Array(3041*3);
+ const points=[[0,42],[121,49],[240,41],[335,51],[566,43],[650,57],
+  [811,42],[906,48],[1240,58],[1330,48],[1489,54],[1550,47],[1686,41],
+  [1790,51],[2027,42],[2110,64],[2337,42],[2403,51],[2770,44],[2800,44]];
+ const data=new Float32Array(3081);
  let n=0;
- for(let i=0;i<=3040;i++){
+ for(let i=0;i<data.length;i++){
   const d=i-40;
   while(n<points.length-2&&d>points[n+1][0])n++;
-  const [a,x,y]=points[n],[b,X,Y]=points[n+1],t=clamp((d-a)/(b-a),0,1);
-  const f=t*t*(3-2*t);
-  data[i*3]=mix(x,X,f);data[i*3+1]=Math.atan((X-x)*6*t*(1-t)/(b-a));
-  let h=mix(y,Y,f);
+  const [a,y]=points[n],[b,Y]=points[n+1];
+  const t=clamp((d-a)/(b-a),0,1);let h=mix(y,Y,t*t*(3-2*t));
   for(const g of flights){
    if(d>=g.z-21&&d<=g.z)h+=3.55*((d-g.z+21)/21)**2;
    else if(d>g.z&&d<g.end)h+=3.55*(g.end-d)/g.len
   }
   for(const g of skyLinks)if(d>g.z&&d<g.end)h-=6*sin(PI*(d-g.z)/g.len)**2;
-  data[i*3+2]=h
+  data[i]=h
  }
  return data
 })();
-function skyAt(d,channel){
- const u=clamp(d+40,0,3039.99),i=floor(u),p=i*3+channel;
- return mix(skyBed[p],skyBed[p+3],u-i)
+function cloudHeight(d){
+ const u=clamp(d+40,0,skyBed.length-1.01),i=floor(u);
+ return mix(skyBed[i],skyBed[i+1],u-i)
 }
 function skyLift(g,t){
  // The same deck height drives the mesh, the airborne car and the route preview.
@@ -6338,15 +6447,15 @@ function bridge(z,len,h,lane,wind,r,runout){
 function insideCut(end,len,lane,gate,detour,apex,rise){
  return {cut:true,end,merge:end+len,len,lane,gate,detour,apex,rise}
 }
-const splits=[bridge(195,56,7,-.52,0,.37,214),insideCut(666,227,1,.49,60,.42,3),
- bridge(1130,78,11,-.53,.32,.31,214),bridge(sunsetAt(1815),64,9,.52,.12,.36,184),
- bridge(2908,94,13,-.38,-.28,.325,248),insideCut(3386,212,-1,.59,98,.56,-4)];
+const splits=[bridge(119,56,7,-.52,0,.37,260),insideCut(486,210,1,.49,60,.42,3),
+ bridge(932,78,11,.53,.32,.31,350),bridge(2387,64,9,-.52,.12,.36,165),
+ bridge(2646,94,13,-.38,-.28,.325,415),insideCut(3227,192,-1,.59,98,.56,-4)];
 splits.forEach((g,i)=>{g.i=i});
 const sunsetFlights=splits.filter(g=>!g.cut),sunsetCuts=splits.filter(g=>g.cut);
 const orbitGlides=[[565,103,8,.37],[1010,110,10,-.43],[2160,134,11,.23],[2784,94,8,-.48]]
  .map(([z,len,h,lane])=>({z,end:z+len,len,h,lane,wind:0,orbit:true}));
 const orbitGates=[[243,-.47],[372,.38],[473,-.38],[601,-.37],[647,.37],[845,-.4],[1046,.43],[1098,-.43],[1240,.4],[1368,-.5],[1470,.3],[1650,-.48],[1790,.44],
- [1901,.33],[2027,-.31],[2130,.49],[2200,.31],[2266,-.44],[2425,-.25],[2568,.44],[2664,-.42],[2812,-.39],[2857,.45],[3024,-.52],[3148,.37],[3269,-.4],[3431,.4]];
+ [1901,.33],[2027,-.31],[2130,.49],[2200,.31],[2266,-.44],[2425,-.25],[2568,.44],[2664,-.42],[2812,-.39],[2857,.45],[3024,-.52],[3148,.37],[3269,-.4],[3478,.55]];
 // Pick a polarity on the first gate. Switching colour on each following
 // gate discharges the field. Each racer owns their own pending charge.
 const magnetRuns=[[1901,2027],[3024,3148,3269]];
@@ -6374,6 +6483,7 @@ function magneticPass(a,o){
  }
 }
 function relayTip(){
+ if(me.d>3392&&me.d<3478)return '最后一圈 · 靠右穿环出弯 ▶';
  const next=items.find(o=>o.relay&&o.z>=me.d&&o.z-me.d<88);
  if(!next)return '';
  if(!next.leg||!me.pole)return '选左或右磁环 · 下一环换边';
@@ -6385,9 +6495,6 @@ function hammerPose(o,t){
  return {angle,x:7.72*sin(angle),y:9.62-7.72*cos(angle)}
 }
 // Fixed course stations ensure both drivers face the same openings.
-// Chest rows use the replicated got bits for left, centre and right, not driver IDs.
-const chestRows=[[54,[1,2,1]],[507,[2,1,2]],[1138,[1,2,2]],[1712,[2,1,1]],[2232,[1,1,2]],[2654,[2,2,1]],[3632,[1,2,1]]];
-const lootName=['','超级无敌护盾','超级加速'];
 function lootSound(id,used){
  if(!used){chime(id===1?5:9);return}
  if(id===1){flash=0;say('无敌护盾已开启',.85)}
@@ -6396,7 +6503,7 @@ function lootSound(id,used){
 function useLoot(a){
  if(course!==4||scene!=='race'||!a.loot||a.finish||(a.loot!==1&&disabled(a)))return;
  const id=a.loot;
- if(duel&&!duel.host){sendDuel(['loot',id]);return}
+ if(duel&&!duel.host)return;
  a.loot=0;
  if(id===1){
   // Cleanse hostile effects without interrupting a real ramp or a voluntary jump.
@@ -6409,25 +6516,6 @@ function useLoot(a){
  }
  else{a.turbo=3;a.v=max(a.v,cruise+24)}
  if(a===me)lootSound(id,true)
-}
-const chestClaims=[];
-function claimChest(a,o,old,oldX){
- if(a.loot||a.air||a.fall||disabled(a))return;
- const t=(o.z-old)/(a.d-old),x=mix(oldX,a.x,t);
- const lane=Math.round(x/.67)+1;
- if(lane<0||lane>=o.layout.length||o.got&(1<<lane))return;
- chestClaims.push({a,o,lane,t,offset:abs(x-(lane-1)*.67),tie:Math.random()})
-}
-function awardChests(){
- // Resolve crossings inside one physics step by arrival, independent of seat order.
- chestClaims.sort((a,b)=>a.t-b.t||a.offset-b.offset||a.tie-b.tie);
- for(const {a,o,lane} of chestClaims){
-  if(a.loot||o.got&(1<<lane))continue;
-  o.got|=1<<lane;
-  a.loot=o.layout[lane];a.lootAt=elapsed;
-  if(a===me)lootSound(a.loot,false)
- }
- chestClaims.length=0
 }
 // Distances in metres. Each span has its own lateral profile, climb and landing.
 const fireJumps=[[224,102,14,-1,null],[1000,122,18,1,.18],[1510,152,26,-1,-.28],[1900,106,14,1,.29],[2820,136,20,-1,-.32],[3410,182,31,1,.34]].map(([z,len,h,side,arch])=>({z,len,h,arch,side,end:z+len,lane:-side*.55,wind:0}));
@@ -6475,7 +6563,7 @@ function moveStations(){
 function tryStation(a,o,x=a.x){
  if(o.got&(1<<a.slot))return;
  o.got|=1<<a.slot;
- if(a.finish||disabled(a)||a.fall||a.transfer)return;
+ if(a.finish||disabled(a)||a.fall)return;
  if(o.type==='cloudKick'){
   if(!a.air&&!a.flight&&abs(x-o.x)<.35)flySky(a,o.g);
   return
@@ -6493,11 +6581,11 @@ function tryStation(a,o,x=a.x){
   a.jumps++;a.v=max(52,a.v);a.boost=max(a.boost,2.1);
   if(a===me){chime(11);spray(10)}
  }else if(o.type==='switchJump'){
-  if(a.low!==o.g||a.air||abs(a.x-o.x)>(course===4?.36:.32))return;
+  if(course!==2||a.low!==o.g||a.air||abs(a.x-o.x)>.32)return;
   a.launchAt=o.z;a.launchEnd=o.z+o.span;a.air=a.duration=1;
-  a.peak=course===4?13:8;a.jumps++;a.recovery++;
+  a.peak=8;a.jumps++;a.recovery++;
   a.boost=max(2.35,a.boost);a.v=max(a.v,48);
-  if(a===me){say(course===4?'棉花糖弹射 · 飞回金桥！':'飞跃换轨 · 抢回上层！',1.1);chime(10);spray(14)}
+  if(a===me){say('飞跃换轨 · 抢回上层！',1.1);chime(10);spray(14)}
  }else if(o.dual&&a.flight===o.g&&abs(x+o.x)<.235){
   a.rings++;a.boost=max(a.boost,3.25);a.v=max(a.v,60);
   if(a===me){say('金环 · 冲刺 3.25 秒',.82);chime(10);spray(15)}
@@ -6528,25 +6616,67 @@ function stationTip(){
    if(i&&b.from-sunsetBends[i-1].to<=16&&wheelVal*b.side<.3)return b.side<0?'◀  反打向左':'反打向右  ▶';
    const action=me.tailSlide*b.side>.45?'漂':'转';
    const preview=next&&next.from-b.to<=16?'  ·  接'+(next.side<0?'左弯':'右弯'):'';
+   const sweep=goldLines.find(g=>d>=g.from-24&&d<g.to&&!(me.paint&g.bit));
+   if(sweep)return sweep.side>0?'右漂 ▶  后轮扫金线':'◀ 左漂  后轮扫金线';
    return (b.side<0?'◀  左'+action:'右'+action+'  ▶')+preview
   }
  }
  if(me.launchEnd&&!me.low)return '飞越布丁 · 准备落地';
- if(me.launchEnd)return course===4?'飞回金桥 · 准备接下一段':'飞上绿桥 · 抢回近道';
- if(course===4&&!me.low&&!me.transfer){
+ if(me.launchEnd)return '飞上绿桥 · 抢回近道';
+ if(course===4&&!me.low){
   const cut=items.find(o=>o.type==='skyCut'&&o.z>me.d&&o.z-me.d<76);
   if(cut&&!items.some(o=>o.type==='vent'&&o.z>me.d&&o.z<cut.z)){
    return (abs(me.x-cut.x)<=.265?'糖翼对准 · 飞越布丁':cut.side<0?'◀ 左侧糖翼捷径':'右侧糖翼捷径 ▶')+' '+Math.ceil(cut.z-me.d)+'m'
   }
  }
  const o=items.find(v=>v.swing&&v.z>me.d&&v.z-me.d<min(96,v.lead+22)&&
-  (v.type!=='switchJump'||v.g===me.low&&!me.transfer&&!me.fall));
+  (v.type!=='switchJump'||v.g===me.low&&!me.fall));
  if(!o)return '';
  if(o.dual)return o.side>0?'◀ 金环冲刺  |  蓝环补气 ▶':'◀ 蓝环补气  |  金环冲刺 ▶';
- const h=o.type==='switchJump'?(course===4?'弹回金桥':'跃上绿桥'):o.type==='windRing'?'穿风环':o.pair?(o.exit?'第二环':'第一环'):'穿星环';
+ const h=o.type==='switchJump'?'跃上绿桥':o.type==='windRing'?'穿风环':o.pair?(o.exit?'第二环':'第一环'):'穿星环';
  const delta=o.x-me.x,range=o.type==='switchJump'?.3:.32;
  const hint=!(o.got&lockedRock)?'移动中':abs(delta)<range?'已对准':delta>0?'右移 ▶':'◀ 左移';
  return h+' · '+hint+'  '+Math.ceil(o.z-me.d)+'m'
+}
+// The presses alternate across the belt. The same lane and position drive
+// the artwork, the warning and the hit check. A car never changes bridges.
+const sweetWorks={
+ entry:2342,exit:2538,presses:[[2377,-.62],[2435,.62],[2493,0]],
+ belt:2521
+};
+// One clock per room. Draw and collide against the same piston position.
+function pressBeat(z,time=elapsed){
+ const phase=mod(time-(z-2377)/58*.73,3.2);
+ const reach=ease((phase-1.94)/.23)*(1-ease((phase-2.91)/.27));
+ const bottom=mix(6.45,.065,reach),danger=bottom<2.78;
+ const lights=phase<1.04||phase>=3.07?0:min(3,1+floor((phase-1.04)/.3));
+ return {bottom,danger,lights}
+}
+function pressAt(d){
+ return sweetWorks.presses.find(([z])=>d<z&&z-d<=64)
+}
+function factoryRule(a,old,oldX){
+ if(a.low!==rifts[1]||a.d<sweetWorks.entry||old>sweetWorks.exit)return;
+ for(const [z,x] of sweetWorks.presses){
+  if(old>=z||a.d<z)continue;
+  const lane=mix(oldX,a.x,(z-old)/(a.d-old));
+  const hitTime=elapsed-(a.d-z)/max(a.v,1);
+   if(pressBeat(z,hitTime).danger&&abs(lane-x)<.584&&!a.roll&&!a.shield&&!a.ball){
+   a.v*=.52;a.boost=0;a.shock=max(a.shock,.66);a.bump=.43;
+   if(a===me){flash=.15;say('粘上软糖 · 减速',.68)}
+  }
+ }
+ if(old<sweetWorks.belt&&a.d>=sweetWorks.belt&&!disabled(a)&&!a.shock){
+  a.boost=max(a.boost,1.45);
+  if(a===me){say('传送带提速！',.75);spray(7)}
+ }
+}
+function pressHint(d){
+ const next=pressAt(d);
+ if(!next)return d<2493?'糖果工厂 · 看地面标线':'出口传送带 · 直行';
+ const [z,x]=next,hint=x<0?'靠右避开压模 ▶':x>0?'◀ 靠左避开压模':'两边可走 · 避开中间';
+ const eta=pressBeat(z,elapsed+(z-d)/max(14,me.v));
+ return (eta.danger?hint:'压模抬起 · 保持车速')+'  '+Math.ceil(z-d)+' m'
 }
 function passRift(a,o){
  const gate=o.type==='jaw',local=a===me;
@@ -6557,13 +6687,12 @@ function passRift(a,o){
  const precise=abs(a.x-o.x)<=(gate?jawWidth(o):.46);
  if(precise){
   if(gate)a.gates++;
-  else if(o.index===o.g.pads.length-1&&!a.air){jump(a,1.2,5.5);chargeRift(a,.33)}
+  else if(o.index===o.g.pads.length-1)chargeRift(a,.33);
   a.boost=max(a.boost,gate?1.24:1.92);
-  if(local){spray(12);chime(gate?7:8);say(gate?'穿门加速！':a.air?'金桥弹射！':'金桥加速！',.72)}
- }else if(!gate&&!a.roll&&!a.shield&&lift(a)<2.8){
-  // Miss a gold pad and slide onto the longer blue recovery lane.
-  a.transfer=.65;a.low=o.g;a.drops++;a.x=clamp(a.x,-.76,.76);
-  if(local){say('错过金垫 · 滑入蓝桥',1.3);tone(580,.36,'triangle',.09,184)}
+  if(local){spray(12);chime(gate?7:8);say(gate?'穿门加速！':'金桥加速！',.72)}
+ }else if(!gate){
+  // A missed pad costs only this boost. The bridges meet at the merge.
+  if(local)say('未踩中 · 保持路线',.62)
  }else if(gate&&!a.roll&&!a.shield){
   a.v*=gate?.32:.56;a.boost=0;a.shock=gate?1.03:.63;a.bump=gate?1.12:.54;
   if(local){flash=.23;tone(184,.28,'sawtooth',.084,54)}
@@ -6614,18 +6743,16 @@ function firePass(a,o){
  }
 }
 function fireTip(){
- const row=items.find(o=>o.type==='chests'&&o.z>me.d&&o.z-me.d<42);
- if(row&&!me.loot&&row.got!==7)return row.layout.map((n,i)=>row.got&(1<<i)?'空':n===1?'盾':'速').join('    ·    ')+'   '+Math.ceil(row.z-me.d)+'m';
  const fork=splitAt(me.d);
  if(fork){
-  if(me.transfer)return '错过金垫 · 滑入蓝桥';
   if(fork.merge-me.d<53)return '双桥汇合 · 注意并线';
+  if(me.low===rifts[1]&&me.d>=sweetWorks.entry-50&&me.d<sweetWorks.exit)return pressHint(me.d);
   if(me.low)return me.d<fork.end+fork.pads[0][0]?'蓝桥 · 前方补充 65% 氮气':'蓝桥 · 加速追赶';
   const pad=items.find(o=>o.type==='rail'&&o.g===fork&&o.z>me.d);
-  return !pad?'金桥 · 弹射冲刺':(abs(me.x-pad.x)<.38?'对准金垫 · 别掉下去':pad.x<me.x?'◀  向左压金带':'向右压金带  ▶')+'  '+Math.ceil(pad.z-me.d)+'m'
+  return !pad?'金桥 · 准备并线':(abs(me.x-pad.x)<.38?'瞄准金垫 · 连续提速':pad.x<me.x?'◀  向左压金带':'向右压金带  ▶')+'  '+Math.ceil(pad.z-me.d)+'m'
  }
  const soon=rifts.find(g=>me.d<g.end&&g.end-me.d<110);
- if(soon&&!(items.some(o=>o.z>me.d&&o.z<soon.end)))return soon.lane<0?'◀ 金桥抢速   |   蓝桥补气 ▶':'◀ 蓝桥补气   |   金桥抢速 ▶';
+ if(soon&&!(items.some(o=>o.z>me.d&&o.z<soon.end)))return soon.lane<0?'◀ 金桥抢速   |   蓝桥补气 ▶':'◀ 糖果工厂  |  金桥弯道 ▶';
  if(me.flight){
   const g=me.flight;
   if(g.jelly)return '二连弹！'+(abs(me.x-g.lane)<.29?'保持 · 奖励冲刺':me.x<g.lane?'对准星垫 ▶':'◀ 对准星垫');
@@ -6633,7 +6760,7 @@ function fireTip(){
   if(g.spring)return abs(me.x-g.lane)<.29?'软糖垫已对准 · 连弹！':g.lane>me.x?'右移踩软糖  ▶':'◀  左移踩软糖';
   return (g.arch!=null&&me.streak?'穿门！':me.stunt?'空翻！':'飞跃！')+(abs(me.x-g.lane)<.29?'已对准绿区':g.lane>0?'向右落在绿区':'向左落在绿区')
  }
- const o=items.find(o=>o.type!=='skyGate'&&o.type!=='chests'&&o.type!=='skyCut'&&o.type!=='switchJump'&&o.z>me.d&&o.z<me.d+(o.type==='meteor'?o.lead+14:max(96,me.v*1.78)));
+ const o=items.find(o=>o.type!=='skyGate'&&o.type!=='skyCut'&&o.type!=='switchJump'&&o.z>me.d&&o.z<me.d+(o.type==='meteor'?o.lead+14:max(96,me.v*1.78)));
  if(o?.type==='jaw'){
   const lock=o.got&lockedRock;
   return (!lock?'糖门移动中 · 看青灯':abs(me.x-o.x)<=jawWidth(o)?'已对准 · 穿闸加速':me.x<o.x?'紧跟青灯  ▶':'◀  紧跟青灯')+'  '+Math.ceil(o.z-me.d)+'m'
@@ -6648,7 +6775,7 @@ function fireTip(){
  const tip=o.g?(o.g.side<0?'左':'右')+'侧紫坡 · 空翻回充':o.twin?'双糖罐 · 走中间':o.x===0?'中间糖浆 · 两侧躲避':o.x>0?'◀  向左避开糖浆':'向右避开糖浆  ▶';
  return tip+'  '+Math.ceil(o.z-me.d)+'m'
 }
-const bay={end:1280,merge:1490,lane:-1};
+const bay={end:1560,merge:1760,len:200,lane:-1};
 const jumpsForTrack=()=>course===0?[bay]:course===4?fireJumps:course===3?orbitGlides:course===2?sunsetFlights:flights;
 const splitAt=z=>course===0?(z>=bay.end&&z<bay.merge?bay:null):course===4?rifts.find(g=>z>=g.end&&z<g.merge):course===2&&splits.find(g=>z>=g.end-(g.cut?0:9)&&z<g.merge);
 const sameDeck=(a,b)=>course!==0&&course!==2&&course!==4||a.low===b.low;
@@ -6661,7 +6788,7 @@ const flipTime=1.22,iceTime=1.2,iceRadius=12,zapTime=1.35,ballTime=2.6,quakeRadi
 const lockRange={1:150,4:100,8:130};
 // Keep the lock marker, homing, and damage on the same rules, even in mid-jump.
 const reachesAir=type=>type==='acorn'||type==='bolt'||type==='waterball';
-const reachable=(b,type)=>b&&!b.finish&&!b.fall&&!b.transfer&&!disabled(b)&&(!b.air||reachesAir(type));
+const reachable=(b,type)=>b&&!b.finish&&!b.fall&&!disabled(b)&&(!b.air||reachesAir(type));
 const targetable=(a,b)=>b!==a&&reachable(b,a.type||hitType[a.id])&&sameDeck(a,b)&&!guarded(b);
 // Only acquisition requires a car ahead. A pass during wind-up or flight
 // must not detach the shot. A newly raised guard still absorbs it on contact.
@@ -6735,7 +6862,7 @@ function inFrost(a,b){
 }
 function lockTargets(a){
  const range=lockRange[a.id];
- if(!range||a.finish||a.cool>0||a.fall||a.transfer||disabled(a)||(a.air&&a.id!==4))return [];
+ if(!range||a.finish||a.cool>0||a.fall||disabled(a)||(a.air&&a.id!==4))return [];
  let first;
  for(const b of cars)if(b.d>a.d&&b.d-a.d<=range&&(!first||b.d<first.d)&&targetable(a,b))first=b;
  if(!first)return [];
@@ -6748,7 +6875,7 @@ function usePower(a){
  if(duel&&!duel.host&&a===me){if(scene==='race'&&!me.finish&&!me.cool)sendDuel(['skill']);return false}
  if(scene!=='race'||a.finish||a.cool>0||disabled(a))return false;
  const id=a.id,info=animals[id];
- if(a.fall||a.transfer)return false;
+ if(a.fall)return false;
  if(a.air>0&&id!==4&&id!==2){if(a===me)say('落地后再使用');return false}
  const targets=lockRange[id]?lockTargets(a):null;
  if(targets&&!targets.length){if(a===me)say(noLock(id),.9);return false}
@@ -6930,7 +7057,7 @@ function iceLine(o,z){
  return neighbor?mix(o.x,neighbor.x,clamp((z-o.z)/(neighbor.z-o.z),0,1)):o.x
 }
 function skate(a){
- if(a.air||a.transfer||gapAt(a.d))return;
+ if(a.air||gapAt(a.d))return;
  if(a.d>=a.trailAt){
   effects.push({type:'frostTrail',owner:a,low:a.low,z:a.d,x:a.x,life:1.35,age:0});
   a.trailAt=a.d+8.2
@@ -7026,9 +7153,6 @@ function powerStep(dt){
   if(a.flat>0){a.flat=max(0,a.flat-dt);if(a.flat<1e-7){a.flat=0;a.rebound=.31}}
   for(const key of ['shield','turbo','stun','shock','blow','ball','ricochet','splash','rebound','cool','zap','knock','roll','ice','spin','immune','jet','land'])a[key]=max(0,a[key]-dt);
   a.push=max(0,(a.push||0)-dt);
-  if(!duel&&a!==me&&a.loot&&elapsed-a.lootAt>.48&&!a.finish){
-   if(a.loot===1||(!a.ball&&!a.roll&&a.boost<1.8)||elapsed-a.lootAt>3.4)useLoot(a)
-  }
   if(!duel&&a!==me&&elapsed>=a.think&&a.cool<=0){
    const behind=a.id===6;
    const near=cars.some(b=>sameDeck(a,b)&&a!==b&&!b.finish&&abs(a.x-b.x)<(a.id===0?.68:.31)&&
@@ -7234,7 +7358,7 @@ function actZone(name,x,y,r,what){
   e.preventDefault();unlock();el.setPointerCapture(e.pointerId);
   if(turning)press(e.pointerId,what==='left'?-1:1);
 
-  else if(what==='nitro')nitro();else if(what==='loot')useLoot(me);else usePower(me)
+  else if(what==='nitro')nitro();else usePower(me)
  };
  el.onpointermove=e=>{
   if(!turning||!steerTouches.has(e.pointerId))return;
@@ -7270,32 +7394,6 @@ function circleButton(x,y,r,s,f,on,meter,kind){
  label(s,0,12,s.length>=4?12.4:14.5,fg,'center');end();actZone(kind==='nitro'?'氮气加速':animals[pick][6],x,y,r,kind)
 }
 // Keep one stable touch target. Changing inventory must not release a held steering pointer.
-let lootButton;
-function lootControl(x,y,u){
- const id=me.loot,time=me.shield||me.turbo;
- if(redrawUI){actZone('使用宝箱道具',x,y,43*u,'loot');lootButton=buttons[buttons.length-1]}
- if(lootButton){
-  const name=lootName[id]||'宝箱道具空位';
-  if(lootButton.getAttribute('aria-label')!==name)lootButton.setAttribute('aria-label',name);
-  lootButton.style.pointerEvents=id?'auto':'none'
- }
- if(!id&&!time)return;
- at(x,y,u);
- if(id){
-  const tint=id===1?'#67f5ff':'#ffbe25';
-  oval(0,0,43,43,'#091527',white,2.2);oval(0,0,38,38,tint);
-  if(id===1){
-   path('M0 -29 L17 -22 Q17 -3 0 3 Q-17 -3 -17 -22Z',ink);
-   path('M0 -23 L10 -19 Q10 -8 0 -4Z',tint)
-  }else for(let q of [-23,-11])path('M-16 '+(q+1)+'l16 -8 16 8v8l-16 -8 -16 8z',ink);
-  label(lootName[id],0,15,id===1?10.65:14,ink)
- }
- if(time){
-  const ty=id?-57:0;
-  rect(-50,ty-13,100,26,'#071128e8',10);label((me.shield?'无敌 ':'超级 ')+time.toFixed(1)+'s',0,ty,14,me.shield?'#72edff':'#ffd325')
- }
- end()
-}
 function controls(locks){
  let u=port?min((R-X)/397,(B-Y)/600):min((R-X)/903,(B-Y)/504);
  const actionX=X+64*u,baseY=B-(port?84:67)*u;
@@ -7317,8 +7415,7 @@ function controls(locks){
   oval(actionX,baseY-107*u,(49+3*pulse)*u,(49+3*pulse)*u,null,animals[pick][9],2.3*u);
   if(aimed>1)oval(actionX,baseY-107*u,55*u,55*u,null,'#fff6ad',1.7*u)
  }
- circleButton(actionX,baseY-107*u,46*u,me.cool>0?Math.ceil(me.cool)+'秒':disabled(me)?(me.stun?'眩晕':me.orb?'悬空':me.flip||me.flat||me.spin||me.knock?'眩晕':me.block?'碰撞':'冰冻'):me.transfer||me.fall||me.air&&pick!==4&&pick!==2?'落地':waiting?'无目标':animals[pick][6],white,!waiting&&me.cool<=0&&!disabled(me)&&!me.transfer&&!me.fall&&(!me.air||pick===4||pick===2),waiting&&!me.cool?0:1-me.cool/animals[pick][8],'power');
- if(course===4)lootControl(actionX,baseY-206*u,u);
+ circleButton(actionX,baseY-107*u,46*u,me.cool>0?Math.ceil(me.cool)+'秒':disabled(me)?(me.stun?'眩晕':me.orb?'悬空':me.flip||me.flat||me.spin||me.knock?'眩晕':me.block?'碰撞':'冰冻'):me.transfer||me.fall||me.air&&pick!==4&&pick!==2?'落地':waiting?'无目标':animals[pick][6],white,!waiting&&me.cool<=0&&!disabled(me)&&!me.fall&&(!me.air||pick===4||pick===2),waiting&&!me.cool?0:1-me.cool/animals[pick][8],'power');
 }
 function powerIcon(id,on){
  at(0,-14,.92);let f=on?ink:animals[id][9];
@@ -7380,7 +7477,7 @@ function rivalLine(a,turn){
   }
  }
  const moving=items.find(o=>o.swing&&o.z>a.d&&o.z-a.d<o.lead&&
-   (o.type==='windRing'||o.type==='switchJump'&&a.low===o.g&&!a.transfer));
+   (o.type==='windRing'||o.type==='switchJump'&&a.low===o.g));
  if(moving&&(a.slot+floor(moving.z))%3!==0)return clamp(((moving.dual&&a.slot%2?-moving.x:moving.x)-a.x)*3.8,-1,1);
  const z=a.d;
  if(!course){
@@ -7395,13 +7492,17 @@ function rivalLine(a,turn){
   if(cut&&!a.low&&(a.slot+cut.side)%3&&!items.some(o=>o.type==='vent'&&o.z>z&&o.z<cut.z))return clamp((cut.x-a.x)*4,-1,1);
   const bridge=splitAt(z);
   if(bridge){
-   if(a.low)return clamp(-a.x*2.2,-1,1);
+   if(a.low){
+    const press=bridge===rifts[1]&&pressAt(z);
+    const aim=press?(press[1]?-Math.sign(press[1])*.52:(a.slot%2?-.77:.77)):0;
+    return clamp((aim-a.x)*4.5,-1,1)
+   }
    const pad=bridge.pads.find(([d])=>bridge.end+d>=z);
    return clamp(((pad?pad[1]:0)-a.x)*4.2,-1,1)
   }
   const choice=rifts.find(g=>g.end>z&&g.end-z<67);
   if(choice)return clamp((choice.lane*((a.slot+floor(choice.end/100))%3?.54:-.58)-a.x)*4,-1,1);
-  const o=items.find(v=>v.type!=='skyGate'&&v.type!=='chests'&&v.z>=z&&v.z<z+(v.type==='meteor'?v.lead:66));
+  const o=items.find(v=>v.type!=='skyGate'&&v.z>=z&&v.z<z+(v.type==='meteor'?v.lead:66));
   if(o){const sharp=mod(a.id*17+o.z,5)>1,side=o.x>0?-1:o.x<0?1:a.id%2?1:-1;
    if(o.type==='jaw')return clamp((o.x-a.x+(sharp?0:.15*side))*4.8,-1,1);
    if(o.type==='meteor'&&o.got&lockedRock){
@@ -7471,6 +7572,40 @@ function rivalLine(a,turn){
 function stepParticles(dt){
  for(let p of fx){p.x+=p.dx*dt;p.y+=p.dy*dt;p.dy+=dt*.43;p.t-=dt}fx=fx.filter(p=>p.t>0);
 }
+// Timing strips use the outside rear tyre in the same frame as slideTrail.
+const goldLines=[{from:1824,to:1862,side:1,bit:1},{from:1994,to:2040,side:-1,bit:2}];
+function sweepFeedback(a){
+ const both=a.paint===3;
+ say(both?'双弯连中 · 出弯冲刺！':a.paint===1?'扫中第一条 · 下个左弯再扫一次':'扫中第二条',.96);
+ spray(both?12:5)
+}
+function sweepRear(a,old,dir){
+ if(a.d<1792||old>2041)return;
+ cornerPose(a);
+ if(a.air||a.ball||a.skid||a.shock||a.spin||a.ice||a.knock||a.bump||a.orb||a.flat||a.flip||disabled(a))return;
+ const {width,base}=roadsters.variants[a.id],yaw=a.slipYaw||0;
+ for(const r of goldLines){
+  if(a.d<r.from||old>r.to||a.paint&r.bit||dir*r.side<.36||r.side*a.swing<.46)continue;
+  const tyre=a.x*6.55+a.sway+1.29*base*sin(yaw)-r.side*1.005*width*cos(yaw);
+  if(abs(tyre+r.side*.18)>1.28)continue;
+  a.paint|=r.bit;
+  if(a.paint===3)a.boost=max(a.boost,1.62);
+  if(a===me)sweepFeedback(a)
+ }
+}
+function drawSweeps(d){
+ for(const r of goldLines){
+  if(d<r.from-128||d>r.to+14)continue;
+  const litUp=me.paint&r.bit;
+  for(let z=r.from+1;z<r.to;z+=2){
+   anchor(z,-r.side*.18,.119);
+   lit(litUp?'#34fcd7':'#ffab14',0,0,0,2.56,.03,1.99);
+   for(const s of [-1,1])lit(litUp?'#dfffff':'#fff2a0',s*1.17,.024,0,.13,.025,2);
+   if((z-r.from)%6===1)for(const s of [-1,1])lit(white,.43*s,.026,0,1.02,.03,.23,0,-s*.49);
+   pop()
+  }
+ }
+}
 function advance(dt){
  stepParticles(dt);
  if(scene==='count'){let before=Math.ceil(count);count-=dt;if(Math.ceil(count)!==before)tone(count<=0?880:440,.24,'triangle',.13);if(count<=0){scene='race';say('出发！',.88)}return}
@@ -7479,7 +7614,7 @@ function advance(dt){
  let slip=cars.slice(1).some(a=>sameDeck(a,me)&&!a.orb&&a.d>me.d+3&&a.d<me.d+22&&abs(a.x-me.x)<.22);
  draft=clamp(draft+dt*(slip?1.3:-2),0,1);
  for(let a of cars){
- if(a.finish)continue;if(a.transfer)a.transfer=max(0,a.transfer-dt);let local=a===me,player=local||!!duel,raw=local?direction():duel?.drivers[a.slot].input;if(!a.roll&&!a.ball&&!a.turbo&&!disabled(a))a.boost=max(0,a.boost-dt);if(!a.flight&&!a.fall&&!a.launchEnd&&!a.orb){a.air=max(0,a.air-dt);if(!a.air&&a.slam)rabbitLand(a)}if(a.ball&&(disabled(a)||a.fall))a.ball=a.ricochet=0;if(a.stun>0||a.orb>0||a.ice>0||a.spin>0||a.flat>0)continue;a.bump=max(0,a.bump-dt);a.cd-=dt;
+ if(a.finish)continue;let local=a===me,player=local||!!duel,raw=local?direction():duel?.drivers[a.slot].input;if(!a.roll&&!a.ball&&!a.turbo&&!disabled(a))a.boost=max(0,a.boost-dt);if(!a.flight&&!a.fall&&!a.launchEnd&&!a.orb){a.air=max(0,a.air-dt);if(!a.air&&a.slam)rabbitLand(a)}if(a.ball&&(disabled(a)||a.fall))a.ball=a.ricochet=0;if(a.stun>0||a.orb>0||a.ice>0||a.spin>0||a.flat>0)continue;a.bump=max(0,a.bump-dt);a.cd-=dt;
  let k=course===3?starTurn(a.d):clamp((routeAngle(a.d+7,a.low)-routeAngle(a.d-7,a.low))*3.85,-1,1);
  let dir=local?wheelVal:duel?duel.drivers[a.slot].wheel:rivalLine(a,k);
  if(!player&&a.ball&&!a.flight&&!a.low&&!splitAt(a.d)){
@@ -7570,7 +7705,7 @@ function advance(dt){
    target*=1-.26*ease((abs(a.x)-.887)/.113)
   }
  if(a.flight||a.launchEnd)target=max(target,48);if(a.bump>0)target*=.67;if(a.shock)target*=1-.67*ease(a.shock/.92);if(a.flip>0)target*=.49;if(a.zap>0)target*=.48+.52*(1-a.zap/zapTime)**3;
- a.v=mix(a.v,target,dt*(a.turbo?5.6:a.ball?6.4:a.zap?2.8:a.roll?4.6:burst?6:a.boost?3.4:1.85));let old=a.d,run=a.v*dt/(!course&&splitAt(a.d)?bayMetric[+!!a.low][floor(a.d)]:course===2&&!a.launchEnd?sunsetStep(a.d,a.low):a.low&&!a.launchEnd?lowerDistance(a.d,a.low):1);
+ a.v=mix(a.v,target,dt*(a.turbo?5.6:a.ball?6.4:a.zap?2.8:a.roll?4.6:burst?6:a.boost?3.4:1.85));let old=a.d,run=a.v*dt/(!course&&splitAt(a.d)?bayMetric[+!!a.low][floor(a.d)]:course===2&&!a.launchEnd?sunsetStep(a.d,a.low):course===4?portStep(a.d,splitAt(a.d),!!a.low):a.low&&!a.launchEnd?lowerDistance(a.d,a.low):1);
  // A line inside the turn covers a shorter arc at the same wheel speed.
  // Keep the same conversion for local, remote and AI drivers.
  if(course===2&&old>=sunsetTurn.start&&old<sunsetTurn.end&&!a.air){
@@ -7590,6 +7725,7 @@ function advance(dt){
   }
  }
  a.d+=run;
+ if(course===2)sweepRear(a,old,dir);
  if(a.launchEnd){
   a.air=clamp((a.launchEnd-a.d)/(a.launchEnd-a.launchAt),0,1);
   if(!a.air){
@@ -7638,9 +7774,10 @@ function advance(dt){
   if(local)say(a.low?'跨海近道 · 左右绕标':'沿岸主路',1.1)
  }
  if(course===4){
+  factoryRule(a,old,oldX);
   for(const fork of rifts)if(old<fork.end&&a.d>=fork.end){
-   const upper=a.x*fork.lane>=0;
-   if(!upper){a.low=fork;a.drops++}
+   const upper=mix(oldX,a.x,clamp((fork.end-old)/max(.001,a.d-old),0,1))*fork.lane>=0;
+   a.low=upper?null:fork;
    a.x=clamp((a.x*6.55-(upper?1:-1)*4.5*fork.lane)/2.2,-1,1);
    a.vx*=.6
   }
@@ -7688,10 +7825,6 @@ function advance(dt){
  if(!course&&a.low)continue;
  if(o.type==='windRing'||o.type==='switchJump'||o.type==='skyCut'||o.type==='cloudKick'){
   if(old<o.z&&a.d>=o.z)tryStation(a,o,course===1?mix(oldX,a.x,(o.z-old)/(a.d-old)):a.x);
-  continue
- }
- if(o.type==='chests'){
-  if(old<o.z&&a.d>=o.z)claimChest(a,o,old,oldX);
   continue
  }
  if(o.type==='jaw'||o.type==='rail'){
@@ -7806,7 +7939,6 @@ function advance(dt){
  }
  if(a.d>=lengthM){a.peels=a.glide=a.chain=0;a.slam=false;a.finish=elapsed-(a.d-lengthM)/max(a.v,run/dt,.1);a.ball=a.ricochet=0;a.d=lengthM}
  }
- if(chestClaims.length)awardChests();
  for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++){let a=cars[i],b=cars[j];if(a.ice||b.ice||a.stun||b.stun||a.orb||b.orb||!sameDeck(a,b)||a.finish||b.finish||a.air||b.air||a.flip||b.flip||a.spin||b.spin||a.flat||b.flat||a.block||b.block||abs(a.d-b.d)>3.4)continue;let dif=a.x-b.x,space=(a.id===1||b.id===1)?.328:.39;
  if((a.ball||b.ball)&&abs(dif)<.43){
   const roller=a.ball?a:b,victim=a.ball?b:a;
@@ -8553,7 +8685,7 @@ function steerAngle(a,dt,input,grounded,speed){
    !a.knock&&!a.fall&&!a.shock&&!a.bump&&!a.froze&&!a.skid&&!a.finish&&a.v>12;
  if(!valid){a.steerDeg=0;a.tailSlide=0;a.swing=0;a.turnIn=0;if(a===me)tyreContact();return}
  // Ignore the small automatic drift of the racing line in this measurement.
- const steering=a===me?wheelVal:input;
+ const steering=a===me?wheelVal:duel?.host?(duel.drivers[a.slot]?.wheel??input):input;
  const previous=a.steerDeg||0;
  const signChange=previous*steering<0;
  const target=clamp(steering,-1,1)*slideLimit;
@@ -8923,24 +9055,28 @@ coil.end=coil.start+coil.lap*coil.count;
 const winding=Array.from({length:coil.count},(_,i)=>[coil.start+i*coil.lap,coil.lap]);
 const loops=[[205,300,-64],[2403,301,65]];
 const rolls=[[718,218,2],[1846,280,-2]];
-const orbitArcs=[
- [33,47,38],[80,73,-74],[153,48,36],
- [511,48,-27],[675,67,57],[742,111,-72],[853,123,88],[976,34,-16],
- [1133,122,-119],[1264,165,151],[1440,112,-91],
- [1573,126,106],[1702,144,-165],[1850,141,90],[1991,141,28],
- [2298,95,-30],[2715,61,19],
- [3541,56,56],[3598,47,-31]
-];
 const orbitSpline=[];
-function orbitAngles(d){
- let yaw=0,pitch=0,bank=0;
- for(const [s,l,degrees] of orbitArcs){
-  if(d<s)break;
-  const u=(d-s)/l;
-  if(u>=1){yaw+=degrees;continue}
-  yaw+=degrees*ease(u);
-  bank=-clamp(22*degrees/l,-32,32)*sin(PI*u)**2
+function orbitRoute(d){
+ if(d<205)return coursesXY.orbitStart(d,2)*ease((205-d)/16);
+ if(d<505)return 0;
+ if(d<2403){
+  const t=d-505;
+  // A full winding in plan, plus a raised bridge over the first glide.
+  return mix(-TAU,mix(0,coursesXY.orbitArc(t,2),ease(t/24)),ease((1898-t)/20))
  }
+ if(d<=2704)return -TAU;
+ if(d<coil.start-coil.blend){
+  const t=(d-2704)/180;
+  return -TAU+54*PI/180*ease(t)
+ }
+ return -TAU+PI/180*(54+56*ease((d-3541)/56)-31*ease((d-3598)/47))
+}
+function orbitAngles(d){
+ let yaw=orbitRoute(d)*180/PI;
+ const gradient=(s,e)=>d>s&&d<e?sin(PI*(d-s)/(e-s))*PI*18/(e-s):0;
+ let pitch=Math.asin(gradient(1280,1520)-gradient(1780,2020));
+ let bank=-clamp(22*(orbitRoute(d+.5)-orbitRoute(d-.5))*180/PI,-32,32);
+ if(d>=205&&d<=505||d>=2403&&d<=2704||onCoil(d,coil.blend))bank=0;
  let spin=0;
  for(const [a,n,j] of rolls)spin+=PI*j*ease((d-a)/n);
  for(const [a,n,offset] of loops){
@@ -9031,36 +9167,45 @@ function orbitAnchor(d,l,h,yaw){
  magneticFrame.set(R[0],U[0],-F[0],x,R[1],U[1],-F[1],y,R[2],U[2],-F[2],z,0,0,0,1);
  group(0,0,0,yaw);stack[level].premultiply(magneticFrame)
 }
-// Authored skyline, with flat approach spans so both forks separate cleanly.
-// Short first S, an elevated launch straight, a sunken switchback,
- // a diagonal climb and a long diving finish. Keep the two fork seams level.
+// Altitudes keep the two bridge splits level.
 const riftKeys=[
- [-80,-6,44],[0,0,40],[84,0,34],[156,-30,26],[235,13,23],[335,21,28],
- [414,3,34],[538,43,31],[860,43,31],[994,-32,44],[1132,-32,29],
- [1210,-3,21],[1314,-48,17],[1424,39,24],[1504,49,35],[1668,38,39],
- [1787,-45,16],[1900,-50,17],[2014,21,38],[2134,16,50],[2250,-42,29],
- [2620,-42,29],[2724,-8,24],[2812,5,41],[2964,7,24],[3052,43,18],
- [3140,-19,18],[3291,-58,35],[3397,8,46],[3600,44,19],[3714,40,18],
- [3817,-11,24],[3900,0,30],[3960,0,30],[4270,0,30]];
-const riftProfile=new Float32Array(4400*3);
+ [-80,44],[0,40],[84,34],[156,26],[235,23],[335,28],[414,34],[538,31],[860,31],
+ [994,44],[1132,29],[1210,21],[1314,17],[1424,24],[1504,35],[1668,39],[1787,16],
+ [1900,17],[2014,38],[2134,50],[2250,29],[2620,29],[2724,24],[2812,41],[2964,24],
+ [3052,18],[3140,18],[3291,35],[3397,46],[3600,19],[3714,18],[3817,24],[3900,30],[4269,30]];
+const riftProfile=new Float32Array(4350);
 for(let i=1;i<riftKeys.length;i++){
- const [a,x,h]=riftKeys[i-1],[b,y,k]=riftKeys[i];
+ const [a,h]=riftKeys[i-1],[b,k]=riftKeys[i];
  for(let z=a;z<b;z++){
-  const j=(z+80)*3,t=(z-a)/(b-a);
-  const u=t*t*t*(10+t*(6*t-15));
-  riftProfile[j]=mix(x,y,u);riftProfile[j+1]=30*t*t*(1-t)*(1-t)*(y-x)/(b-a);riftProfile[j+2]=mix(h,k,u)
+  const t=(z-a)/(b-a);
+  riftProfile[z+80]=mix(h,k,t*t*t*(10+t*(6*t-15)))
  }
 }
-function riftLine(z,axis=0){
- const t=clamp(z,-80,4268),j=(floor(t)+80)*3+axis;
- return mix(riftProfile[j],riftProfile[j+3],t-floor(t))
+function portHeight(z){
+ const t=clamp(z,-80,4267),j=floor(t)+80;
+ return mix(riftProfile[j],riftProfile[j+1],t-floor(t))
 }
 // Integrate each tangent along the XZ plane with continuous curvature
 // at each end. The downstream bridges inherit the final turn's orientation.
 const sunsetLine=d=>d-clamp(d-sunsetTurn.start,0,sunsetTurn.span);
-const sunsetX=z=>16*sin(z/79)+9*sin(z/43);
-const sunsetYaw=z=>Math.atan(16/79*cos(z/79)+9/43*cos(z/43));
-const sunsetEntry=sunsetYaw(sunsetTurn.start);
+// The bay uses long coastal sweeps with an untouched headland at the pier.
+// The viaduct and both of its cuts retain their original coordinates.
+function sweepLine(pairs,n){
+ const offsets=new Float64Array(n+1);
+ for(let j=1;j<pairs.length;j++){
+  const [a,x]=pairs[j-1],[b,y]=pairs[j];
+  for(let d=a;d<=b;d++)offsets[d]=mix(x,y,ease((d-a)/(b-a)))
+ }
+ return z=>{
+  if(z<=0)return offsets[0];
+  if(z>=n)return offsets[n];
+  const k=floor(z);return mix(offsets[k],offsets[k+1],z-k)
+ }
+}
+const shoreX=d=>coursesXY.bay(d,0);
+const shoreYaw=d=>coursesXY.bay(d,2);
+const sunsetX=d=>coursesXY.west(d,0);
+const sunsetEntry=coursesXY.west(sunsetTurn.start,2);
 function switchYaw(d){
  let yaw=0;
  for(const b of sunsetBends){
@@ -9098,7 +9243,7 @@ function switchOffset(d,axis){
 }
 function sunsetLocal(right,forward){
  return [sunsetX(sunsetTurn.start)+right*cos(sunsetEntry)+forward*sin(sunsetEntry),
-   -sunsetTurn.start+right*sin(sunsetEntry)-forward*cos(sunsetEntry)]
+   coursesXY.west(sunsetTurn.start,1)+right*sin(sunsetEntry)-forward*cos(sunsetEntry)]
 }
 // Move the three rows of background buildings with the bounds of the bends.
 // One city stamp spans five towers, up to 22 m either side of its origin.
@@ -9122,26 +9267,27 @@ const sunsetBlocks=(()=>{
 const exitPoint=sunsetLocal(switchPath[2*sunsetTurn.span],switchPath[2*sunsetTurn.span+1]);
 function sunsetAxis(d,axis){
  const {start,end}=sunsetTurn;
- if(d<=start)return axis?-d:sunsetX(d);
- if(d>=end){
-  const u=d-end,x=sunsetX(start+u)-sunsetX(start);
-  return exitPoint[axis]+(axis?x*sin(exitTurn)-u*cos(exitTurn):x*cos(exitTurn)+u*sin(exitTurn))
- }
+ if(d<=start)return coursesXY.west(d,axis);
+ if(d>=end)return exitPoint[axis]+coursesXY.east(d-end,axis);
  const r=switchOffset(d,0),f=switchOffset(d,1);
- return axis?-start+r*sin(sunsetEntry)-f*cos(sunsetEntry):sunsetX(start)+r*cos(sunsetEntry)+f*sin(sunsetEntry)
+ return axis?coursesXY.west(start,1)+r*sin(sunsetEntry)-f*cos(sunsetEntry):sunsetX(start)+r*cos(sunsetEntry)+f*sin(sunsetEntry)
 }
-// Keep the skyline on the shoulder after the change in heading.
+function sunsetYaw(d){
+ if(d<sunsetTurn.start)return coursesXY.west(d,2);
+ if(d>sunsetTurn.end)return coursesXY.east(d-sunsetTurn.end,2);
+ return sunsetEntry+switchYaw(d)
+}
 function sunsetSide(d,offset){
- const a=d>=sunsetTurn.end?exitTurn:0;
+ const a=sunsetYaw(d);
  return [sunsetAxis(d,0)+offset*cos(a),sunsetAxis(d,1)+offset*sin(a)]
 }
-const worldZ=d=>course===2?sunsetAxis(d,1):-d;
-const center=z=>course===1?skyAt(z,0):course===4?riftLine(z):course===2?sunsetAxis(z,0):course?24*sin(z/68)+12*sin(z/39)-25*sin(z/111):23*sin(z/46)+12*sin(z/29)+24*sin(z/84);
-const heading=z=>course===1?skyAt(z,1):course===3?0:course===2?sunsetYaw(sunsetLine(z))+switchYaw(z):Math.atan(course===4?riftLine(z,1):course?24/68*cos(z/68)+12/39*cos(z/39)-25/111*cos(z/111):.5*cos(z/46)+12/29*cos(z/29)+24/84*cos(z/84));
+const worldZ=d=>course===1?cloudPlan(d,1):course===4?portPlan(d,1):course===2?sunsetAxis(d,1):course===3?frame4(d).z:coursesXY.bay(d,1);
+const center=z=>course===1?cloudPlan(z,0):course===4?portPlan(z,0):course===2?sunsetAxis(z,0):course===3?frame4(z).x:shoreX(z);
+const heading=z=>course===1?cloudPlan(z,2):course===4?portPlan(z,2):course===3?0:course===2?sunsetYaw(z):shoreYaw(z);
 function heightAt(z){
- if(course===1)return skyAt(z,2);
+ if(course===1)return cloudHeight(z);
  if(!course)return 2.3*sin(z/45)+1.65*sin(z/26);
- let y=course===4?riftLine(z,2):course===2?57+3*sin(sunsetLine(z)/70):38+6*sin(z/66)-3*cos(z/39);
+ let y=course===4?portHeight(z):course===2?57+3*sin(sunsetLine(z)/70):38+6*sin(z/66)-3*cos(z/39);
  if(course===2){
   const {start,span,end,drop}=sunsetTurn;
   y-=drop*ease((z-start)/span)*(1-ease((z-end)/172))
@@ -9158,33 +9304,57 @@ function loc(d,l=0,y=0){
 }
 // The ordinary road follows the headland. The narrow pier follows the chord across it.
 // Both routes share progress coordinates. Integrate actual metres of travel on each centreline.
-function bayMid(z,short){
- const t=z-bay.end,u=bay.merge-z,f=ease(min(t,u)/52);
- if(!short){
-  const headland=loc(z,-3.8+2.8*f);
-  headland[0]-=18.75*sin(PI*t/(t+u))**2;
-  return headland
+// Sample the outer shoulder and a tangent-matched inner cut. Meter both
+// surfaces in 3D so speed and time savings never depend on the phone's FPS.
+function makeFork(g,save){
+ if(g.paths)return;
+ const n=g.merge-g.end,coast=g===bay,sign=coast?1:g.lane,edge=sign*(coast?5.2:5.8);
+ const p=loc(g.end,edge),q=loc(g.merge,edge),a=heading(g.end),b=heading(g.merge);
+ const length=path=>{let total=0;for(let k=1;k<=n;k++){
+  const u=path[k-1],v=path[k];total+=Math.hypot(v[0]-u[0],v[1]-u[1],v[2]-u[2])
+ }return total};
+ const outer=[],inner=[];
+ for(let k=0;k<=n;k++){
+  const z=g.end+k,t=k/n,arc=sin(PI*t)**2,h=coast?0:g.rise*arc;
+  outer.push(loc(z,-sign*(coast?3.8:3.2),h));
+  const y=coast?mix(heightAt(z),1.6,ease(min(k,n-k)/50)):heightAt(z)-.36*h;
+  inner.push([0,y,0])
  }
- const p=loc(z,5.2),start=loc(bay.end,5.2),end=loc(bay.merge,5.2),q=t/(t+u);
- return [mix(p[0],mix(start[0],end[0],q)+7,f),mix(p[1],1.6,f),mix(p[2],mix(start[2],end[2],q),f)]
+ const target=length(outer)-save;
+ let lo=1,hi=n*.7;
+ for(let j=0;j<16;j++){
+  const r=.5*(lo+hi);
+  for(let k=0;k<=n;k++){
+   const t=k/n,h=t*t*(3-2*t),w=3*t*(1-t)*r;
+   inner[k][0]=mix(p[0],q[0],h)+w*((1-t)*sin(a)-t*sin(b));
+   inner[k][2]=mix(p[2],q[2],h)-w*((1-t)*cos(a)-t*cos(b))
+  }
+  if(length(inner)<target)lo=r;else hi=r
+ }
+ g.paths=[outer,inner].map(path=>{
+  let last=a;
+  for(let k=0;k<=n;k++){
+   const l=path[max(0,k-1)],m=path[k],r=path[min(n,k+1)];
+   const raw=k===0?a:k===n?b:Math.atan2(r[0]-l[0],l[2]-r[2]);
+   const yaw=raw+TAU*round((last-raw)/TAU);last=yaw;
+   m.push(yaw,Math.hypot(r[0]-m[0],r[1]-m[1],r[2]-m[2]))
+  }
+  return {path,length:length(path)}
+ });
+ g.saved=round(g.paths[0].length-g.paths[1].length)
 }
+function bayMid(z,short){return cutPoint(z,bay,short,0,0)}
 function bayAngle(z,short){
- const a=bayMid(z-.25,short),b=bayMid(z+.25,short);
- return Math.atan2(b[0]-a[0],a[2]-b[2])
+ const t=clamp(z-bay.end,0,bay.len),k=min(floor(t),bay.len-1),p=bay.paths[+!!short].path;
+ return mix(p[k][3],p[k+1][3],t-k)
 }
-function bayWorld(z,short,x,y){
- const p=bayMid(z,short),q=bayAngle(z,short);
- return [p[0]+x*cos(q),p[1]+y,p[2]+x*sin(q)]
-}
+function bayWorld(z,short,x,y){return cutPoint(z,bay,short,x,y)}
 const bayMetric=[[],[]],bayLengths=[0,0];
 function measureCoast(){
+ makeFork(bay,58);
  for(let i=0;i<2;i++){
-  bayLengths[i]=0;
-  let prev=bayMid(bay.end,i);
-  for(let z=bay.end;z<bay.merge;z++){
-   const p=bayMid(z+1,i),m=Math.hypot(p[0]-prev[0],p[1]-prev[1],p[2]-prev[2]);
-   bayMetric[i][z]=m;bayLengths[i]+=m;prev=p
-  }
+  bayLengths[i]=bay.paths[i].length;
+  for(let z=bay.end;z<bay.merge;z++)bayMetric[i][z]=bay.paths[i].path[z-bay.end][4]
  }
 }
 function coastHint(){
@@ -9217,27 +9387,7 @@ function cutOffset(z,g,short){
  return [(cx-(short?g.lane*5.8:-g.lane*3.2))*(1-fade),mix(w,half-(short?1.69:2.3),fade)]
 }
 function measureSunset(){
- for(const g of sunsetCuts){
-  if(g.paths)continue;
-  const base=g.end>sunsetTurn.end?exitTurn:0;
-  g.paths=[false,true].map(short=>{
-   const path=[];
-   for(let k=0;k<=g.len;k++){
-    const z=g.end+k,[offset,h]=cutDeck(z,g,short),edge=short?g.lane*5.8:-g.lane*3.2;
-    const [x,y,f]=loc(z,edge,h);
-    path.push([x+(offset-edge)*cos(base),y,f+(offset-edge)*sin(base)])
-   }
-   let length=0;
-   for(let k=0;k<=g.len;k++){
-    const a=path[max(0,k-1)],p=path[k],b=path[min(g.len,k+1)];
-    const yaw=k===0||k===g.len?heading(g.end+k):Math.atan2(b[0]-a[0],a[2]-b[2]);
-    const step=Math.hypot(b[0]-p[0],b[1]-p[1],b[2]-p[2]);
-    p.push(yaw,step);length+=step
-   }
-   return {path,length}
-  });
-  g.saved=Math.round(g.paths[0].length-g.paths[1].length)
- }
+ for(const g of sunsetCuts)makeFork(g,g.lane>0?55:44)
 }
 function cutPoint(z,g,short,l,h){
  const t=clamp(z-g.end,0,g.len),i=min(floor(t),g.len-1),u=t-i;
@@ -9250,7 +9400,7 @@ function sunsetStep(z,low){
 }
 function cutHint(d){
  for(const g of sunsetCuts){
-  if(d>=g.end-82&&d<g.end){
+  if(d>=g.end-(g.lane<0?111:82)&&d<g.end){
    const lane=g.lane>0?'右':'左',distance=Math.ceil(g.end-d);
    return (me.x*g.lane>=g.gate?'保持内线':lane+'切入窄道')+'  '+distance+' m  ·  少跑 '+g.saved+' m'
   }
@@ -9266,13 +9416,14 @@ function deck(z,g,low){
  if(g.cut)return cutDeck(z,g,low);
  if(g===bay)return low?[5.2,0,3.8]:[-3.8,0,5.2+3*ease(min(z-g.end,g.merge-z)/52)];
  if(course===4){
-  const p=clamp((z-g.end)/(g.merge-g.end),0,1),rise=sin(PI*p)**2;
-  const bend=(g.lane<0?1:-1)*sin(TAU*p)*rise;
+  const t=clamp(z-g.end,0,g.merge-g.end),p=t/(g.merge-g.end),rise=sin(PI*p)**2;
   if(g===rifts[1]){
-   const skew=sin(TAU*p)*rise,high=rise*(1-.38*sin(TAU*p));
-   return low?[-g.lane*(4.5+21*rise-7*skew),-11*high,4.5+2.2*rise]:[g.lane*(4.5+13*rise+5*skew),12*high,4.5+rise]
+   const open=ease(min(t,340-t)/72);
+   return low?[-4.5-27*open,-10*open,4.5+2.4*open]:
+    [4.5+24*open+coursesXY.fork2(t,0)-coursesXY.fork2(0,0),12*rise,4.5+rise]
   }
-  return low?[-g.lane*(4.5+27*rise+10*bend),-16*rise,4.5+2*rise]:[g.lane*(4.5+10*rise),11*rise,4.5+rise]
+  return low?[4.5+27*rise,-16*rise,4.5+2*rise]:
+   [-4.5+coursesXY.fork1(t,0)-coursesXY.fork1(0,0),11*rise,4.5+rise]
  }
  const t=z-g.end,s=Math.sign(g.lane),duration=g.merge-g.end;
  const join=ease((t-duration*.67)/(duration*.33));
@@ -9284,10 +9435,15 @@ function deck(z,g,low){
  // takes a broad, late sweep. Leave the decks separated until the merge.
  const unit=t*214/duration;
  const swing=ease((unit-18)/64),dip=ease((unit-80)/76);
- const baySize=g.i===3?17:g.i===4?30:23;
- const weave=g.i===0?0:g.i===2?4.3*sin(PI*clamp((unit-68)/85,0,1))**2:
+ const baySize=g.i===3?17:g.i===4?28:g.i===0?18:23;
+ const weave=g.i===0?0:g.i===2?6.5*sin(PI*clamp((unit-68)/85,0,1))**2:
    g.i===3?-3*sin(PI*clamp((unit-62)/70,0,1))**2:6*sin(PI*clamp((unit-75)/93,0,1))**2;
  return [-s*(baySize*swing-weave-(baySize-4.5)*join),-12*(1-dip),mix(8.85,4.5,join)]
+}
+function portStep(z,g,low){
+ if(!g)return 1;
+ const [x,y]=deck(z,g,low),[r,h]=deck(z+1,g,low);
+ return Math.hypot(1,r-x,h-y)
 }
 function lowerDistance(z,g){
  let [x,y]=deck(z,g,true),[r,h]=deck(z+1,g,true);
@@ -9301,7 +9457,9 @@ function routeAngle(z,low){
   const p=g.paths[+!!low].path,t=z-g.end,k=floor(t);
   return mix(p[k][3],p[k+1][3],t-k)
  }
- return heading(z)+Math.atan((deck(z+1,g,low)[0]-deck(z-1,g,low)[0])/2)
+ const rate=(deck(z+1,g,low)[0]-deck(z-1,g,low)[0])*.5;
+ const forward=course===4?1:1-deck(z,g,low)[0]*(heading(z+.5)-heading(z-.5));
+ return heading(z)+Math.atan2(rate,max(.2,forward))
 }
 function roadPoint(z,l,y,g,low){
  if(!g)return loc(z,l,y);
@@ -9324,10 +9482,6 @@ function racerPoint(z,l,y,a){
   const [tx,th,tw]=deck(z,g,false);
   x=mix(x,tx,t);h=mix(h,th,t);w=mix(w,tw,t)
  }
- if(a.transfer&&a.low===g){
-  const [tx,th,tw]=deck(z,g,false),p=ease(a.transfer/.65);
-  x=mix(x,tx,p);h=mix(h,th,p)+sin(PI*p)*5;w=mix(w,tw,p)
- }
  const descent=a.fall?1-a.fall:1;
  return loc(z,x+l*(w-2.3)/6.55,y+h*(course===2?ease(descent):descent**1.55))
 }
@@ -9336,11 +9490,13 @@ function roadHeading(z,a){
 }
 function branchCamera(d){
  if(course!==2)return 0;
+ let coverage=0;
  for(const g of splits){
   const entry=g.cut?g.end:g.z;
-  if(d>entry-45&&d<g.merge+42)return ease((d-entry+45)/32)*ease((g.merge+42-d)/32)
+  // The exit and the following take-off can share a camera blend zone.
+  if(d>entry-45&&d<g.merge+42)coverage=max(coverage,ease((d-entry+45)/32)*ease((g.merge+42-d)/32))
  }
- return 0
+ return coverage
 }
 const yawOnSlope=new THREE.Matrix4();
 function routeAnchor(z,l,y,a,yaw=0){
@@ -9365,7 +9521,7 @@ function routeAnchor(z,l,y,a,yaw=0){
   const ramp=g=>racerPoint(g,l,y,a)[1]-heightAt(g);
   // Do not differentiate across a deck change or a landing.
   const branch=splitAt(z);
-  const extra=branch&&!a.flight&&!a.fall&&!a.transfer&&!a.launchEnd?
+  const extra=branch&&!a.flight&&!a.fall&&!a.launchEnd?
    (ramp(min(branch.merge-.001,z+step))-ramp(max(branch.end,z-step)))/(2*step):0;
   grade=mix(grade,base+extra,follow)
  }
@@ -9376,6 +9532,30 @@ function anchor(d,l=0,y=0,yaw=0){if(course===3)return orbitAnchor(d,l,y,yaw);gro
 let roadGeom,laneG,road,lanes,spans,laneStart,builtFor=-1;
 const attr=(g,k,data,n=3)=>g.setAttribute(k,new THREE.Float32BufferAttribute(data,n));
 const trimMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+// A building on one bend can land on the return lane. Test against both
+// ribbons in a small world-space grid instead of testing station distance.
+const shoulders=new Map();
+function roadClear(x,z,r){
+ let cells=shoulders.get(course);
+ if(!cells){
+  cells=new Map();
+  for(let d=0;d<=lengthM+40;d+=4){
+   const h=splitAt(d);
+   for(let i=0;i<=(h?1:0);i++){
+    const [a,,b]=roadPoint(d,0,0,h,i),key=floor(a/50)*4096+floor(b/50);
+    if(!cells.has(key))cells.set(key,[]);
+    cells.get(key).push(a,b)
+   }
+  }
+  shoulders.set(course,cells)
+ }
+ const q=r*r;
+ for(let j=floor((x-r)/50);j<=floor((x+r)/50);j++)for(let m=floor((z-r)/50);m<=floor((z+r)/50);m++){
+  const p=cells.get(j*4096+m);if(!p)continue;
+  for(let i=0;i<p.length;i+=2)if((x-p[i])**2+(z-p[i+1])**2<q)return false
+ }
+ return true
+}
 function prepareRoad(){
  if(course===builtFor)return;
  if(road){world.remove(road,lanes);roadGeom.dispose();laneG.dispose()}
@@ -9397,7 +9577,7 @@ function prepareRoad(){
  for(let [d,x] of [[z,-9],[z,9],[z+1,-9],[z+1,9]]){asphalt.push(...place(d,x));uvs.push(x/5.4,d/5.4)}
  stripIdx.push(k,k+1,k+2,k+2,k+1,k+3);
  const overpass=course===2&&z>=sunsetTurn.start-196&&z<sunsetTurn.end+174;
- const underside=course===3&&onCoil(z,49);
+ const underside=course===3&&(onCoil(z,49)||z>1525&&z<1785);
  if(overpass||underside)strip(-10.49,10.49,underside?(z%8?'#212454':'#5571a0'):(z%6?'#442140':'#904760'),-1.12);
  for(let j of [-1,1]){
  if(overpass||underside){
@@ -9428,8 +9608,8 @@ function prepareRoad(){
   strip(1.48,6.7,z%6<2?'#48fff2':'#005968',.032)
  }
  if(course===2&&!fork){
-  for(const g of sunsetCuts)if(z>=g.end-39&&z<g.end){
-   const mid=g.lane*5.66,r=(z-g.end+39)/39;
+  for(const g of sunsetCuts)if(z>=g.end-(g.lane<0?67:39)&&z<g.end){
+   const mid=g.lane*5.66,r=1-(g.end-z)/(g.lane<0?67:39);
    const x=mid*r+g.lane*2.29*(1-r);
    strip(x-1.23,x+1.23,mod(z,7)<2?'#b2fff0':'#00896f',.039)
   }
@@ -9442,15 +9622,21 @@ function prepareRoad(){
     strip(s*3.52-3.14,s*3.52+3.14,mod(z,6)<2?col:s===entry.lane?'#754012':'#114c67',.04)
    }
   }
+  if(branch&&fork===rifts[1]&&z>=sweetWorks.entry&&z<sweetWorks.exit){
+   const beat=mod(z,4);
+   strip(-6.91,6.91,beat?'#324664':'#5d7a98',.025);
+   for(const s of [-1,1])strip(s*6.24-.36,s*6.24+.36,beat<2?'#7dfbde':'#149dcb',.033);
+   if(z>=sweetWorks.belt-12&&z<sweetWorks.belt+2)strip(-6.91,6.91,beat>=2?'#1fe9c2':'#007697',.049)
+  }
   if(fork)for(const [p,c] of fork.pads){
    const to=fork.end+p-z;
    if(to<0||to>12)continue;
    if(branch){
     if(p===fork.pads[0][0])strip(-6.46,6.46,to%3?'#00caff':'#edffff',.04)
    }else{
-    const center=c*(4.5+sin(PI*p/(fork.merge-fork.end))**2-2.3)*9/(4.5+sin(PI*p/(fork.merge-fork.end))**2);
-    const half=.46*5.2;
-    strip(-6.67,6.67,to%4?'#bd251a':'#ff711c',.04);
+    const [, ,width]=deck(z,fork,false),reach=(width-2.3)*9/width;
+     const center=c*reach,half=.46*reach;
+     strip(-6.67,6.67,to%4?'#bd251a':'#ff711c',.04);
     strip(center-half,center+half,to%4?'#ffae00':'#fffacf',.054)
    }
   }
@@ -9603,13 +9789,185 @@ function airCandy(x,y,z,i,k){
  put(gem,ivory,0,1.46,2.79,.67,.67,.46,0,0,.14);
  pop()
 }
-const candySectors=[[1178,1489],[1700,1862],[2972,3140],[3717,3897]];
+const candySectors=[[1178,1489],[1700,1862],[2040,2180],[2640,2770],[3057,3140],[3299,3390],[3717,3897]];
 function candyBend(z){
  if(!candySectors.some(([a,b])=>z>a&&z<b))return 0;
  const turn=heading(z+9)-heading(z-5);
  return clamp(turn*1.24,-.53,.53)
 }
+// The two doors, moving line and press tools share the blue bridge's
+// transform. All animation is in race time, including pauses and PVP.
+function sugarWorks(d){
+ const {entry,exit,presses,belt}=sweetWorks;
+ if(d<entry-215||d>exit+65)return;
+ const x0=deck(entry,rifts[1],true)[0];
+ const h0=deck(entry,rifts[1],true)[1];
+ const cocoa='#52244a',milk='#ffedc2',rasp='#eb2964',aqua='#19c8c1',pine='#036678',plum='#442958',yellow='#ffb438';
+ function wheel(x,y,z,r,phi){
+  group(x,y,z,0,0,phi,r);
+  cyl(milk,0,0,0,.95,.38,PI/2);
+  for(let k=0;k<7;k++){
+   const q=k*TAU/7;
+   ell(rasp,.53*sin(q),.53*cos(q),.21,.17,.434,.07,0,0,-q-.38)
+  }
+  ell(yellow,0,0,.27,.23,.23,.12);pop()
+ }
+ function portal(z,front){
+  if(d>z+36||d<z-209)return;
+  group(...loc(z,x0,h0),-heading(z)+(front?0:PI));
+  // A layered wafer front. Two peppermint stacks supply the steam.
+  for(const s of [-1,1]){
+   const x=12.7*s;
+   rub(cocoa,x,6.03,0,7.8,15,5.8);
+   rub(rasp,x,6.1,.26,7.35,14.3,5.7);
+   for(let j=0;j<7;j++){
+    cyl(j%2?rasp:milk,s*9.47,j*1.72+.84,3.17,.78,1.75);
+    box(j%2?'#ee8b3c':'#ffd881',s*13.6,j*1.85+.48,2.94,5.1,1.78,.51)
+   }
+   wheel(x+s*.9,6.69,3.61,2.77,s*elapsed*.69);
+   for(let j=0;j<6;j++)cyl(j%2?rasp:milk,x,15.1+j*1.95,-1,1.66,1.99);
+   cyl(yellow,x,26.1,-1,2.04,1.02);
+   for(let k=0;k<3;k++){
+    const t=mod(elapsed*.25+k/3,1);
+    put(cloud,'#fff6f7',x+5*t,28+9*t,-1-t,1.64+2*t,1.66+2*t,1.73+2*t)
+   }
+  }
+  rub(cocoa,0,14,0,33,6,7.1);rub('#dc587f',0,14.38,.14,33.2,5.56,7.18);
+  rub(milk,0,16.67,.35,33.94,1.65,7.5);
+  for(let i=-9;i<=9;i++)ell(milk,1.73*i,16.05,3.64,.95,i%3===0?1.52:.83,.64);
+  for(const s of [-1,1])for(let j=0;j<3;j++)
+   lit('#fff3ad',s*(5.26+j*1.46),13.5,3.8,.8,.81,.16,0,0,PI/4);
+  // Wrapped bonbon emblem, legible at the fork.
+  for(const s of [-1,1]){
+   group(s*4.28,17.1,4.27,0,0,-s*PI/2);
+   put(tip,'#17e2d5',0,0,0,2.46,3.28,1.13,PI);pop()
+  }
+  ell(aqua,0,17.1,4.6,3.84,3.51,1.91);
+  wheel(0,17.1,6.19,3.2,elapsed*.67);
+  pop()
+ }
+ portal(entry,true);portal(exit,false);
+ // Repeated spans meet on the same plane, with skylights and a waist-high
+ // assembly line carrying gums past the car in the opposite direction.
+ for(let i=0;i<14;i++){
+  const z=entry+7+i*14;if(z<d-35||z>d+178)continue;
+  group(...loc(z,x0,h0),-heading(z));
+  const close=z<d+86;
+  box('#813454',0,13.58,0,25.7,1.46,14.04);
+  box('#ffba76',0,12.68,0,24,.4,13.84);
+  box(plum,0,12.1,6.52,24.6,1.24,.91);
+  lit('#fff1b4',0,11.52,6.61,16,.18,.58);
+  box('#723552',0,-1.01,0,26,1.88,14.04);
+  for(const s of [-1,1]){
+   box(rasp,s*12.29,6,0,.84,13,14.05);
+   box('#ffc085',s*11.73,6.23,0,.37,10.44,13.71);
+   box(pine,s*11.45,6.44,0,.4,7.87,11.56);
+   for(const j of [-1,1]){
+    lit(i%3?'#85dee8':'#ffdf9e',s*11.21,6.67,2.75*j,.19,5.94,5.03);
+    box('#fbede2',s*11.09,7.16,j*2.75,.27,.2,5.27)
+   }
+   box(cocoa,10.8*s,5.45,6.47,1.05,13,1.13);
+   box(s===1?'#dd4979':aqua,10.15*s,5.45,6.47,.55,12.4,.79);
+   box(pine,s*9.63,1.01,0,4.75,1.93,14);
+   box('#3b3253',s*9.63,2,0,4.75,.45,14);
+   lit('#72fff3',s*7.24,1.75,0,.15,.17,13.97);
+   if(!close)continue;
+   box(milk,8.84*s,10.83,6.5,1.16,4.33,1.01,0,0,s*.85);
+   cyl(i%2?rasp:aqua,7.48*s,11.68,0,.48,14.08,PI/2);
+   cyl('#ffefb2',6.06*s,11.74,0,.21,14.08,PI/2);
+   for(let j=0;j<4;j++){
+    const q=j*3.5-6.7;
+    cyl('#d55f83',s*7.22,.98,q,.57,.28,0,PI/2);
+    put(disc,'#ffe99e',7.04*s,.98,q,.054,.232,.232)
+   }
+   for(let j=0;j<3;j++){
+    const q=mod(j*14/3+elapsed*(s>0?4.3:3.1),14)-7;
+    const col=candyColors[mod(3*i-j+s,4)];
+    rub(col,s*8.94,2.9,q,2.09,1.56,2.94);
+    ell(milk,s*8.95,3.65,q,.91,.29,1.33);
+    ell('#d91a4c',s*8.87,3.99,q,.42,.46,.43)
+   }
+   if(i%2===0){
+    cyl(cocoa,s*9.24,8.55,0,1.33,5.84);
+    cyl(milk,s*9.24,6.33,0,1.51,.67);
+    cyl(i%4?rasp:'#04ab9b',s*9.24,5.82,0,.71,1.14+.73*sin(6*elapsed+s))
+   }
+  }
+  pop()
+ }
+ for(const [index,[z,lane]] of presses.entries()){
+  if(z>d+115||z<d-18)continue;
+  const pad=lane*4.6,tool=index===1?'#b03dae':'#ed3057';
+  const {bottom,danger,lights}=pressBeat(z);
+  const color=danger?'#ff2440':lights?'#ffb627':'#47fbe8';
+  group(...loc(z,x0,h0),-heading(z));
+  // Clear lane guides remain visible when looking through the line.
+  box(pine,0,10,0,22.5,1.08,2.18);
+  rub('#3c1939',pad,8.82,1.39,4.52,1.48,.38);
+  for(let j=0;j<3;j++){
+   const col=!lights?'#43ffbd':j<lights?'#ff2440':'#6c2936';
+   put(disc,col,pad+(j-1)*1.36,8.84,1.67,.51,.51,.19)
+  }
+  for(const s of [-1,1]){
+   cyl(milk,s*6.89,5.03,0,.24,9.8);
+   lit('#ff87ac',s*6.89,5.83,.3,.13,7.69,.11)
+  }
+  for(const s of [-1,1])cyl('#b2c2dd',pad+s*1.07,5+bottom*.5,0,.36,10-bottom);
+  rub(cocoa,pad,bottom+2.42,0,3.56,1.33,3.07);
+  rub(tool,pad,bottom+1.51,0,3.72,2.31,3.42);
+  rub(yellow,pad,bottom+.34,0,3.96,.62,3.58);
+  for(const s of [-1,1]){
+   ell(ink,pad+s*.67,bottom+1.67,1.76,.15,.3,.074);
+   ell('#ff8d9c',pad+s*1.15,bottom+1.32,1.75,.28,.135,.065)
+  }
+  lit(milk,pad,bottom+1.06,1.79,.52,.14,.08);
+  lit(danger?'#9e2148':'#5e3253',pad,.08,4.93,4,.045,12);
+  for(let j=0;j<6;j++)lit(color,pad,.117,1+j*1.64,3.9,.03,.57,0,.13);
+  for(const x of lane?[lane<0?2.19:-2.19]:[-3.9,3.9]){
+   for(let j=0;j<4;j++)for(const s of [-1,1])
+    lit(j===floor(elapsed*7)%4?white:'#52fbd6',x+s*.58,.095,13-j*3,1.56,.07,.47,0,-s*.56)
+  }
+  pop()
+ }
+ if(abs(d-belt)<84){
+  group(...loc(belt,x0,h0),-heading(belt));
+  for(let j=0;j<4;j++)for(const s of [-1,1])
+   lit('#fff4b1',s*1.8,.11,mod(j*3.3-elapsed*6,13),4.36,.1,.62,0,-s*.52);
+  pop()
+ }
+}
 function candyPort(d){
+ sugarWorks(d);
+ // The sample station previews the same timing and colours before the fork.
+ if(d>93&&d<293){
+  anchor(275,14.9,-.48);
+  const {bottom,lights}=pressBeat(2377),h=.57*bottom;
+  rub('#74354e',0,.07,0,9.4,1.22,6);
+  for(const j of [-1,1])cyl(cream,j*3.7,3,0,.36,6.3);
+  rub('#ff5867',0,6.62,0,9,1.86,5.4);
+  for(let i=0;i<3;i++)put(disc,lights?i<lights?'#ff2233':'#602131':'#38ffab',(i-1)*1.8,6.67,2.79,.71,.71,.23);
+  cyl('#ab73be',0,3.51+h*.5,0,.52,4.18-h);
+  rub('#ffbe29',0,1.4+h,0,5.5,1.25,4.7);
+  const r=min(1,h*.66);
+  group(0,.76,0);
+  ell('#ef5497',0,.8*r,0,1.5,.97*r+.09,1.2);
+  for(const s of [-1,1]){
+   ell('#ff719f',s*.85,1.79*r,0,.42,.67*r+.04,.39);
+   ell(ink,s*.5,.92*r,1.1,.16,.22*r+.03,.084)
+  }
+  pop();pop()
+ }
+ if(d>1345&&d<1514){
+  anchor(1490,-16,-1);
+  cyl('#cb3880',0,2,0,5.6,6);
+  cyl('#ffd578',0,4.9,0,5.98,.86);
+  cyl('#ff8a74',0,5.39,0,5.05,.39);
+  for(let j=0;j<9;j++){
+   const a=TAU*j/9;
+   ell(j%2?'#ff9682':'#fff09a',3.4*cos(a),5.68+mod(j+.9*elapsed,3),3.4*sin(a),.59,.65,.59)
+  }
+  pop()
+ }
  // Read a turn from the next few striped boards, even from the cockpit.
  for(let z=16*Math.ceil(d/16);z<d+161;z+=16){
   const bias=candyBend(z);
@@ -9623,18 +9981,19 @@ function candyPort(d){
  }
  for(let n=floor(d/120);n<=floor(d/120)+2;n++){
   const z=n*120+56,s=mod(n,2)?1:-1;
-  airCandy(center(z)+s*(splitAt(z)?66:39),heightAt(z)+14+7*sin(n*4),-z,n,2.17)
+  airCandy(...loc(z,s*(splitAt(z)?66:39),14+7*sin(n*4)),n,2.17)
  }
  for(let n=floor(d/15)-2;n<=floor(d/15)+16;n++){
   const z=n*15,land=heightAt(z),fork=splitAt(z);
   for(let s of [-1,1]){
    const side=s*(fork?63:27),i=n+s;
-   const x=center(z)+side+s*5*sin(n*5+s);
+   const [x,,cz]=loc(z,side+s*5*sin(n*5+s));
+   if(!roadClear(x,cz,23))continue;
    const high=land-10+7*cos(n*3+s);
-   for(let j=-1;j<=1;j++)put(cloud,j===0?'#fff7f4':i%2?'#ffddee':'#ddfaff',x+j*9,high-(j?4:0),-z,11,j?7:9,10);
-   if(mod(i,4)===0)sugarPop(x,high+13,-z,floor(i/4),3+cos(n));
+   for(let j=-1;j<=1;j++)put(cloud,j===0?'#fff7f4':i%2?'#ffddee':'#ddfaff',x+j*9,high-(j?4:0),cz,11,j?7:9,10);
+   if(mod(i,4)===0)sugarPop(x,high+13,cz,floor(i/4),3+cos(n));
    if(!coastMode&&mod(i,6)===1){
-    group(x,high+7,-z,.25);
+    group(x,high+7,cz,.25);
     const color=candyColors[mod(floor(i/6),4)];
     for(let j=0;j<3;j++){
      cyl(j===1?cream:color,0,j*3,0,8.3-j*.65,3.1);
@@ -9854,7 +10213,9 @@ const sailBalloon=batch(gridSurface(48,20,(u,v)=>{
 }),16,new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.7}));
 function balloon(z,side,n){
  let col=['#ff5a28','#27bbdf','#ffc12c','#eb3264'][mod(n,4)],size=4.9+1.7*sin(n*8);
- group(center(z)+side*(23+13*(1+sin(n*3.3))),heightAt(z)+6+sin(n*13)*10+sin(T*.56+n),-z,0,0,.06*sin(n+T*.7),size);
+ const [x,y,depth]=loc(z,side*(23+13*(1+sin(n*3.3))));
+ if(!freeInSky(x,depth,25))return;
+ group(x,y+6+sin(n*13)*10+sin(T*.56+n),depth,0,0,.06*sin(n+T*.7),size);
  put(sailBalloon,col,0,0,0,1,1,1);
  for(let j of [-1,1]){cyl(cream,0,.25+j*.09,0,.830,.085);for(let q of [-1,1])cyl('#49332c',j*.114,-1.22,q*.114,.009,.48)}
  cyl('#85342b',0,-1,0,.23,.09);rub('#ad6236',0,-1.51,0,.32,.26,.32);box('#ffdfa2',0,-1.41,0,.33,.05,.33);pop()
@@ -9866,6 +10227,7 @@ function sunsetScenery(d){
  if(d<start-206||d>end+155)return;
  for(const [r,f,h] of [[14,159,61],[-55,66,42],[90,80,47]]){
   const [x,z]=sunsetLocal(r,f);
+  if(!roadClear(x,z,24))continue;
   group(x,h,z);
   cyl('#622f61',0,-23,0,8,70);
   for(let i=0;i<6;i++){
@@ -10031,12 +10393,69 @@ function cloudPads(d){
  }
 }
 // Propeller blimps at different depths provide a scale reference above the cloud deck.
+// No roadside balloon or building may obstruct the other pass at a crossing.
+const cloudClearance=new Map();
+function freeInSky(x,z,margin){
+ const key=round(x)*4096+round(z);
+ if(!cloudClearance.has(key)){
+  let near=1e9;
+  for(let d=0;d<=tracks[1].len;d+=6){
+   const dx=x-cloudPlan(d,0),dz=z-cloudPlan(d,1);
+   near=min(near,dx*dx+dz*dz)
+  }
+  near=min(near,(x-156)**2+(z+908)**2);
+  cloudClearance.set(key,near)
+ }
+ return cloudClearance.get(key)>margin*margin
+}
+function cloudLandmarks(d){
+ if(d>962&&d<1540){
+  // Flight control beacon at the centre of the 135 degree turn.
+  group(156,52,-908);
+  cyl('#265082',0,-22,0,10.6,76);
+  for(let i=0;i<8;i++){
+   cyl(i%2?'#fb6433':'#ffebbb',0,14-i*6,0,10.83,3.7);
+   cyl('#73edff',0,12.1-i*6,0,10.88,.28)
+  }
+  cyl('#ff9a23',0,16,0,14,1.3);cyl('#103762',0,19,0,12.5,5);
+  for(let i=0;i<20;i++){
+   group(0,19,0,TAU*i/20);
+   lit(i%5?'#65eaff':'#ffe279',0,0,12.44,3.2,3.7,.14);
+   box('#244775',0,-11.8,11,.34,15,.42);pop()
+  }
+  cyl('#fcf3de',0,22,0,14,1.36);cyl('#e34728',0,23,0,11,1.13);
+  cyl('#ffefbb',0,27,0,.55,8);group(0,30,0,T*1.75);
+  rub('#293157',0,0,0,18,2.55,1.64);lit('#ffbf21',0,0,.84,16,1.6,.2);
+  for(const s of [-1,1])put(disc,'#fa4537',s*9,0,0,1.12,1.1,1.1);
+  pop();pop()
+ }
+ if(d>1930&&d<2412){
+  // Show the same lower bridge and its pylons on the return flight.
+  for(let z=1476;z<=1556;z+=10){
+   anchor(z,0,-.88);
+   box('#1b5c8e',0,0,0,20,1.43,1.4);
+   cyl('#184470',0,-24,0,1.83,47);
+   for(const s of [-1,1])lit('#ffae31',8.6*s,1.66,0,.48,.76,.63);
+   pop()
+  }
+ }
+ // Chevrons precede turns, never point into thin air on a take-off.
+ for(let z=Math.ceil(d/15)*15;z<d+145;z+=15){
+  const q=heading(z+8)-heading(z-6);if(abs(q)<.149||gapAt(z))continue;
+  const side=Math.sign(q);
+  anchor(z,-side*9.35,2.18);
+  box('#123663',0,0,0,4.18,1.77,.22);
+  for(const x of [-1.2,0,1.2])for(const j of [-1,1])lit('#ffdf58',x,.3*j,.15,.38,1.03,.1,0,0,j*side*.86);
+  pop()
+ }
+}
 function cloudFleet(d){
  for(const [z,s,h,size] of [[195,1,57,.79],[510,-1,62,1],[826,1,56,.94],[1165,-1,78,1],
  [1620,1,73,1.18],[1962,-1,53,.68],[2220,-1,79,1.13],[2294,1,68,1.32],[2690,1,78,1]]){
   if(z<d-35||z>d+205)continue;
   const col=s<0?'#ff7544':'#0aaacb';
-  group(center(z)+s*(36+4*sin(T*.29+z)),h+2*sin(.67*T+z),-z,-s*.63,.043*sin(T+z),0,size);
+  const [bx,,bz]=loc(z,s*36);if(!freeInSky(bx,bz,31))continue;
+  group(bx,h+2*sin(.67*T+z),bz,-heading(z)-s*.63,.043*sin(T+z),0,size);
   ell(col,0,0,0,5.58,5.7,13.08);ell('#fff7da',0,-.42,0,5.63,4.9,13.33);
   for(const k of [-1,1]){
    cyl('#ffd146',0,0,k*4,5.44,.79,PI/2);
@@ -10058,9 +10477,10 @@ function cloudFleet(d){
   for(const s of [-1,1])for(let i=0;i<(far?9:5);i++){
    const z=g.z+g.len*(.1+.8*i/(far?8:4));
    const h=(far?44:29)+(far?8:5)*sin(i*1.5+s);
-   const x=center(z)+s*(23+i%3*4);
-   put(cloud,i%2?'#fbfcff':'#dceeff',x,h,-z,13+i%3,7+2*sin(i),19);
-   put(cloud,'#f9fdff',x+4*s,h+4,-z-4,9,6+2*cos(i),9)
+   const [x,,cz]=loc(z,s*(26+i%3*4));
+   if(far||!freeInSky(x,cz,24))continue;
+   put(cloud,i%2?'#fbfcff':'#dceeff',x,h,cz,13+i%3,7+2*sin(i),19,0,-heading(z));
+   put(cloud,'#f9fdff',x+4*s,h+4,cz-4,9,6+2*cos(i),9)
   }
   if(d<g.z-23||d>g.end-10)continue;
   // A few wingtip dots, spaced in metres, show the vertical flight path.
@@ -10076,14 +10496,14 @@ function cloudFleet(d){
 }
 function skyScenery(d){
  if(course===2){
-  sunsetScenery(d);sunsetMarkers(d);
+  sunsetScenery(d);sunsetMarkers(d);drawSweeps(d);
   for(let n=floor(d/24)-1;n<floor(d/24)+10;n++){
    const z=n*24;
    if(z>=sunsetTurn.start&&z<=sunsetTurn.end)continue;
    if(z<sunsetTurn.start-163||z>sunsetTurn.end+112)for(let s of [-1,1]){
     const [x,depth]=sunsetSide(z,s*sunsetSetback(z,s,48+10*cos(n*11+s)));
     for(let t=0;t<4;t++)put(cloud,t%2?'#ffbca6':'#ffc3d4',x+15*t*s,18+6*sin(n*8+t),depth+9*cos(t),28,10,19);
-    if(coastMode&&mod(n+s,3))continue;
+    if(coastMode&&mod(n+s,3)||!roadClear(x,depth,23))continue;
     const h=22+26*(1+sin(17*n+2*s));
     group(x,h,depth,0,0,0);
     cyl('#604381',0,-40,0,8,80);
@@ -10115,13 +10535,13 @@ function skyScenery(d){
   }
  }else{
 
- cloudFleet(d);cloudPads(d);
+ cloudLandmarks(d);cloudFleet(d);cloudPads(d);
  for(let n=floor(d/22)-2;n<floor(d/22)+11;n++){
   const z=n*22;
   for(let j of [-1,1]){
-   const x=center(z)+j*(34+10*sin(n*5+j)),y=12+6*cos(n*3.2+j);
-   for(let q=0;q<5;q++)put(cloud,q%2?'#f1f6ff':'#dae6fc',x+9*sin(q*4.3),y+3*sin(q*8),-z+7*cos(q),21+7*cos(q*3),8+4*sin(q*3.9),23);
-   put(cloud,'#c1d9ee',j*92,11,-z,53,14+10*cos(n*8.2),42);
+   const [x,,cz]=loc(z,j*(34+10*sin(n*5+j))),y=12+6*cos(n*3.2+j);
+   for(let q=0;q<5;q++)put(cloud,q%2?'#f1f6ff':'#dae6fc',x+9*sin(q*4.3),y+3*sin(q*8),cz+7*cos(q),21+7*cos(q*3),8+4*sin(q*3.9),23);
+   put(cloud,'#c1d9ee',...loc(z,j*92,11-heightAt(z)),53,14+10*cos(n*8.2),42);
    if(gapAt(z))continue;
    anchor(z,j*8.45);
    box('#203454',0,.42,0,.36,1.25,.48);lit('#57faff',0,.96,0,.39,.21,.52);
@@ -10470,7 +10890,58 @@ function relayGate(o){
   }
  }
 }
+// A local replay of the previous winding, rendered on its own deck. It
+// never enters the car array, ranking, targeting or multiplayer snapshots.
+const echoBody=batch(rounded(),13,new THREE.MeshBasicMaterial({transparent:true,opacity:.49,depthWrite:false}));
+let echoRun;
+function windingEcho(d){
+ if(!onCoil(d)||scene!=='race'){echoRun=null;return}
+ const lap=coilIndex(d),start=coil.start+lap*coil.lap;
+ if(!echoRun||echoRun.driver!==me||echoRun.time>elapsed||lap<echoRun.lap){
+  echoRun={driver:me,lap,begin:elapsed,rows:[],prev:null,time:elapsed,last:d,cursor:0}
+ }
+ const e=echoRun;
+ if(e.lap!==lap){
+  const at=mix(e.time,elapsed,clamp((start-e.last)/max(.001,d-e.last),0,1));
+  e.rows.push([at-e.begin,start,me.x]);
+  e.prev=lap===e.lap+1&&e.rows[0][1]<start-coil.lap+6?e.rows:null;
+  e.rows=[[0,start,me.x]];e.begin=at;e.cursor=0;e.lap=lap
+ }
+ e.last=d;e.time=elapsed;
+ const t=elapsed-e.begin;
+ if(!e.rows.length||t-e.rows[e.rows.length-1][0]>=.024)e.rows.push([t,d,me.x]);
+ e.visible=false;
+ const path=e.prev;
+ if(!path||cars.some(a=>coilTraffic(a,d)&&!a.finish))return;
+ while(e.cursor+1<path.length&&path[e.cursor+1][0]<t)e.cursor++;
+ const p=path[e.cursor],q=path[e.cursor+1];if(!q)return;
+ const u=clamp((t-p[0])/max(.0001,q[0]-p[0]),0,1),z=mix(p[1],q[1],u);
+ e.visible=true;e.diff=round(d-z-coil.lap);
+ orbitAnchor(z,mix(p[2],q[2],u)*6.55,.04,0);
+ put(echoBody,'#54eeff',0,.76,0,2.46,.83,4.59);
+ put(echoBody,'#aaffff',0,1.4,.18,1.92,.72,2.07);
+ put(echoBody,'#aaffff',0,1.3,1.98,2.86,.17,.48);
+ for(const s of [-1,1]){
+  for(const j of [-1,1])put(echoBody,'#298dc4',s*1.16,.55,j*1.39,.46,1.05,1.07);
+  put(echoBody,white,s*.8,.97,2.28,.52,.21,.12)
+ }
+ pop()
+}
 function orbitScenery(d){
+ windingEcho(d);
+ // The fourth lap is an exit, with a single fixed inside gate. Breadcrumbs
+ // on the first three turns suggest the next polarity without hiding a rival.
+ if(d>coil.start-95&&d<coil.end){
+  const next=items.find(o=>o.relay&&o.z>d&&o.z>coil.start);
+  const side=next&&me.pole?-me.pole:!next&&d<3478?1:0;
+  if(side)for(let z=(next?.z??3478)-48;z<(next?.z??3478)-4;z+=8){
+   if(z<d-4||z>d+71)continue;
+   anchor(z,side*3.71,.088);
+   for(const j of [-1,1])lit(!next?'#ffe953':side>0?'#72faff':'#ff85ce',j*.68,0,0,1.72,.073,.419,0,-j*.52);
+   pop()
+  }
+ }
+
  // The inside of each turn stays clear from edge to edge. Paint short
  // arrows on the running surface rather than erecting a wall between cars.
  if(onCoil(d,285))for(let i=0;i<coil.count;i++){
@@ -10561,7 +11032,21 @@ function orbitScenery(d){
   pop()
  }
 }
+function projectedLanding(){
+ const g=me.flight;
+ if(!g?.sky||me.finish||disabled(me))return;
+ const aligned=!g.down&&abs(me.x-g.lane)<skyRadius(g),up=g.follow&&aligned;
+ const z=g.follow&&!aligned?g.descent.end:g.end;
+ const r=1.52+.12*cos(8*elapsed),col=up?'#ffea4c':aligned?'#28ffee':'#90dcff';
+ anchor(z,me.x*6.55,(up?goldHeight:0)+.29);
+ put(signalRing,ink,0,-.042,0,r+.06,r+.06,1.2,PI/2);
+ put(signalRing,col,0,.018,0,r,r,1.76,PI/2);
+ put(disc,white,0,.03,0,.37,.075,.37);
+ for(const s of [-1,1])lit(col,1.94*s,.02,0,.58,.08,.19);
+ pop()
+}
 function scenery3(){
+ if(course===1)projectedLanding();
  let d=me.d;
  if(coastMode&&course)summer.road(course,d);
  let from=floor(d)+12,far=min(spans.length-1,from+(course===3?416:course===1?max(302,duel?rivalRange+55:0):course===4&&!duel?276:duel?rivalRange+55:inBay()&&d>=bay.end-75&&d<bay.merge?338:207));
@@ -10573,6 +11058,12 @@ function scenery3(){
  // Both switchbacks can be seen across the gap on the approach.
  if(course===2&&d>sunsetTurn.start-200&&d<sunsetTurn.end+100){
   from=min(from,max(sunsetTurn.start-176,floor(d)-398)+32);far=max(far,min(sunsetTurn.end+134,floor(d)+455)+32)
+ }
+ // Include the previous causeway beneath the flight, even on mobile.
+ if(course===1&&d>1930&&d<2412)from=min(from,1465+32);
+ if(course===3){
+  if(d>795&&d<1095)far=max(far,1800);
+  if(d>1515&&d<1795)from=min(from,943)
  }
  laneG.setDrawRange(laneStart[from],laneStart[far]-laneStart[from]);roadGeom.setDrawRange(spans[from],spans[far]-spans[from]);
  if(course===4)candyPort(d);else if(course===3)orbitScenery(d);else if(course)skyScenery(d);else{
@@ -10658,7 +11149,7 @@ function scenery3(){
 
  }
  }
- for(let z of (course===4?[lengthM]:course===3?[54,540,1162,1830,2340,lengthM]:course===2?[55,581,1074,sunsetTurn.start-28,sunsetAt(2190),3281,lengthM]:course?[53,826,1528,lengthM]:[36,432,846,1668,2086,lengthM])){
+ for(let z of (course===4?[lengthM]:course===3?[54,540,1162,1830,2340,lengthM]:course===2?[55,810,1415,sunsetTurn.start-28,2265,3510,lengthM]:course?[53,826,1528,lengthM]:[36,432,846,1246,2086,lengthM])){
  if(z<d-7||z>d+160)continue;
  anchor(z);
  let color=z===lengthM?'#ba3023':'#182331';
@@ -10700,47 +11191,6 @@ function drawSkyGate(o){
  pop()
 }
 
-// Projected shield and an angular double-chevron on the lids as well as the HUD.
-const shieldBadge=(()=>{
- const shape=new THREE.Shape();
- shape.moveTo(0,.71);shape.lineTo(.59,.5);shape.quadraticCurveTo(.6,-.37,0,-.73);
- shape.quadraticCurveTo(-.6,-.37,-.59,.5);shape.closePath();
- return batch(new THREE.ExtrudeGeometry(shape,{depth:.04,bevelEnabled:false}),36,plain)
-})();
-function chestRow(o){
- for(let i=0;i<3;i++){
-  if(o.got&(1<<i))continue;
-  const x=(i-1)*4.39,shield=o.layout[i]===1,col=shield?'#1aeaff':'#ff9a11',base=shield?'#174fc4':'#cd3d10';
-  contact(x,0,3.6,2.74);
-  put(tracer,col,x,.082,0,1.64,1.25,2.2,PI/2);
-  group(x,.42+.128*sin(T*4+i),0);
-  rub('#151e3a',0,.57,0,2.51,1.22,1.63);
-  box(base,0,.58,.12,2.38,.93,1.53);
-  if(shield){
-   cyl(base,0,1.14,0,.8,2.5,0,PI/2);
-   for(const s of [-1,1])cyl(col,s*.99,1.14,0,.849,.142,0,PI/2)
-  }else{
-   rub('#ff8914',0,1.37,0,2.56,.59,1.69);
-   for(const s of [-1,1]){
-    lit('#ffc829',s*1.32,1.19,0,.72,.28,1.55,0,0,s*.64);
-    put(tip,'#ffdd50',s*1.42,1.38,.05,.29,.82,.26,0,0,-s*.65)
-   }
-  }
-  for(const j of [-1,1]){
-   lit(col,0,1.04+j*.72,.922,2.48,.104,.093);
-   lit(col,j*.976,.78,.904,.145,1.41,.14);
-  }
-  box('#0c1731',0,1.02,.949,1.52,1.6,.115);
-  if(shield){
-   put(shieldBadge,'#59ffff',0,1.03,1.03,1,1,1);
-   put(shieldBadge,'#08469e',0,1.07,1.1,.66,.67,1);
-   lit(white,0,1.09,1.16,.123,.56,.057);lit(white,0,1.15,1.18,.54,.13,.04)
-  }else for(const j of [-1,1])for(const h of [1.32,.81])lit('#ffeb52',j*.28,h,1.043,.72,.218,.07,0,0,-j*.58);
-  halo(col,0,1.74,-.8,4.3);
-  for(let j=0;j<5;j++){const p=mod(T*.83+j*.39,1);put(embers,col,1.38*cos(j*7),1.35+p*1.86,.86*sin(j*3),.069,.14,.069,T,j)}
-  pop()
- }
-}
 function candyGate(o){
  const x=o.x*6.55,w=jawWidth(o)*6.55+1.14,locked=!!(o.got&lockedRock);
  rub('#722653',0,7.9,-.2,21.6,3.04,2.47);
@@ -10762,26 +11212,25 @@ function candyGate(o){
  for(let j=0;j<3;j++)for(const s of [-1,1])lit(locked?'#35ffac':'#5beaff',x+s*.78,.106,1.3+j*2.65,1.94,.067,.44,0,-s*.55)
 }
 function drawSwitchJump(o){
- if(me.low!==o.g||me.transfer||me.launchEnd||o.z<me.d-4)return;
- const candy=course===4,lock=o.got&lockedRock,light=lock?'#80ffac':'#ffcf60';
- const w=(deck(o.z,o.g,true)[2]-2.3)*(candy?.36:.32);
+ if(me.low!==o.g||me.launchEnd||o.z<me.d-4)return;
+ const lock=o.got&lockedRock,light=lock?'#80ffac':'#ffcf60';
+ const w=(deck(o.z,o.g,true)[2]-2.3)*.32;
  routeAnchor(o.z,6.55*o.x,.08,{low:o.g});
  for(const s of [-1,1]){
   const x=s*(w+.12);
   lit(light,x,.11,1.48,.13,.14,5.64);
-  if(candy)put(icing,s===1?'#ff71ae':'#76f5ff',x,.83,-.5,.74,.74,.74);
-  else{box('#132768',x,.81,-.5,.32,1.62,.34);lit(light,x,1.52,-.48,.39,.48,.4)}
+  {box('#132768',x,.81,-.5,.32,1.62,.34);lit(light,x,1.52,-.48,.39,.48,.4)}
  }
  for(let j=0;j<6;j++){
   const y=(6-j)*.097;
-  box(candy?j%2?'#ff72c0':'#f595ce':'#123b77',0,y/2,-1+j*.91,w*2,y,.93);
+  box('#123b77',0,y/2,-1+j*.91,w*2,y,.93);
   if(j%2===0)for(const s of [-1,1])lit(j===floor(elapsed*5)%3*2?light:white,s*w*.38,y+.04,-1+j*.91,w*.88,.065,.32,0,-s*.4)
  }
  pop();
  // A short ribbon of stars depicts the real trajectory to the upper deck.
  for(let n=1;n<=8;n++){
   const p=n/9,z=o.z+p*o.span,r=.19+.115*cos(n-elapsed*9);
-  const point=racerPoint(z,o.x*6.55,(candy?13:8)*sin(PI*p)+.9,{low:o.g,launchAt:o.z,launchEnd:o.z+o.span});
+  const point=racerPoint(z,o.x*6.55,8*sin(PI*p)+.9,{low:o.g,launchAt:o.z,launchEnd:o.z+o.span});
   put(gem,n%2?light:white,...point,r,r,r,0,elapsed*2)
  }
 }
@@ -10841,8 +11290,7 @@ function obstacle(o){
  if(o.dual){twinWind(o);return}
  if(o.type==='switchJump'){drawSwitchJump(o);return}
  if(course===4&&o.z<me.d-1)return;
- if((o.type==='chests'||o.type==='jaw')&&o.z<me.d)return;
- if(o.type==='chests'){anchor(o.z);chestRow(o);pop();return}
+ if(o.type==='jaw'&&o.z<me.d)return;
  if(o.type==='jaw'){anchor(o.z);candyGate(o);pop();return}
  if(o.type==='rail')return;
 
@@ -11322,7 +11770,7 @@ function render3(){
   const extra=pass*(2.95+min(1.75,g.h*.059))+dip*3.25;
   cam.position.y+=extra-lift(me)*.21*pass;
   look[1]=mix(look[1],ground+lift(me)+1.36+5*slope+.05*pass-2.48*dip,pass);
-  look[0]+=pass*clamp((g.lane*6.55-lat)*.15,-.82,.82)*ease((p-.34)/.43)
+  const aim=pass*clamp((g.lane*6.55-lat)*.15,-.82,.82)*ease((p-.34)/.43);look[0]+=aim*cos(a);look[2]+=aim*sin(a)
  }
  if(course===4){
   if(me.flight)look[1]-=(me.flight.arch!=null&&me.air>.51?4.1*ease((.735-me.air)/.225):4.1)*sin(PI*me.air);
@@ -11401,8 +11849,6 @@ function render3(){
    if(accents){accents.pulse('#33d9ff',.154,1.913);accents.flare('#7ef9ff',1.647,2.38,1.962,1.641)}
    put(film,null,0,1.51,0,2.29,2.02,3.31);
    for(let i=0;i<3;i++)put(tracer,'#53ffff',0,1.46,0,2.26,2.04,1.47,0,.42*sin(T*4+i*2),i*PI/3);
-   put(shieldBadge,'#67faff',0,1.42,3.32,.57,.57,1);
-   put(shieldBadge,'#092e61',0,1.44,3.39,.39,.39,1);
    put(gem,'#ffe045',0,1.47,3.48,.19,.19,.09,0,0,.18*sin(T*6))
   }
   if(!accents&&a.turbo&&!disabled(a))for(let j=0;j<16;j++){
@@ -11413,7 +11859,7 @@ function render3(){
   pop()
  }
  if(a===me&&cockpit){if(a.chain){routeAnchor(a.d,a.x*6.55,lift(a),a);drawChain(a);pop()}continue}
- const adjacent=coilTraffic(a,d);
+ const adjacent=coilTraffic(a,d)||course===3&&(abs(d-1010)<158&&abs(a.d-1675)<108||abs(d-1675)<156&&abs(a.d-1010)<106)||course===1&&a!==me&&(abs(d-2233)<154&&abs(a.d-1518)<58||abs(d-1518)<102&&abs(a.d-2233)<102);
  if(!adjacent&&(a.d<d-(me.chain||a.chain?12:3.6)||a.d>d+(duel?rivalRange:max(120,lockRange[pick]||0)))||a.finish&&a!==me)continue;
   if(a!==me&&(adjacent||a.d>d+12)&&!a.chain&&!a.ball){
    trafficBound.center.set(...racerPoint(a.d,a.x*6.55,1.65+lift(a),a));
@@ -11531,72 +11977,63 @@ function drawRivalBeacon(other,u){
 }
 // Project the entire route onto a distance axis so bridges and loops stay legible.
 let routeStrip=null;
-function buildStrip(){
- const route=new Path2D(),lower=new Path2D(),w=226,first=79;
- // Rotate the projected viaduct to keep the long exit clear of the HUD edges.
- function viaduct(d){
-  const r=switchOffset(d,0),f=switchOffset(d,1);
-  return [first+.305*f+.115*r,62+.245*r-.084*f]
+// The long jump crosses an earlier deck. Project both horizontal axes, so a
+// pilot approaching the crossing and one under the bridge share a map point.
+const planMaps=new Map();
+function coursePlanXY(){
+ if(planMaps.has(course))return planMaps.get(course);
+ if(!course)measureCoast();
+ if(course===2)measureSunset();
+ const sky=course===1,orbit=course===3,theta=sky?.50:0,c0=cos(theta),s0=sin(theta);
+ const raw=(d,branch)=>{
+  const h=splitAt(d);
+  let [x,,z]=roadPoint(d,0,0,h,branch);
+  if(h){
+   const k=ease(min(d-h.end+(h.cut||h===bay||course===4?0:9),h.merge-d)/17);
+   if(k<1){x=mix(center(d),x,k);z=mix(worldZ(d),z,k)}
+  }
+  return [x*s0-z*c0,x*c0+z*s0]
+ };
+ let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+ for(let d=0;d<=(orbit?coil.start:lengthM);d++){
+  for(let j=0;j<=(splitAt(d)?1:0);j++){
+   const [x,y]=raw(d,!!j);x0=min(x0,x);x1=max(x1,x);y0=min(y0,y);y1=max(y1,y)
+  }
  }
- const [last,y0]=course===2?viaduct(sunsetTurn.end):[0,0];
+ const point=(d,low)=>{
+  const [x,y]=raw(d,low),g=splitAt(d);
+  const split=g&&!g.cut&&g!==bay?(low?-1:1)*g.lane*ease(min(d-g.end,g.merge-d)/65)*2:0;
+  return [18+(x-x0)*(orbit?110:226)/(x1-x0),62+38*((y-y0)/(y1-y0)-.5)+split]
+ };
+ planMaps.set(course,point);return point
+}
+function buildStrip(){
+ const route=new Path2D(),lower=new Path2D(),w=226,plan=coursePlanXY();
  function xy(d,branch=false){
   d=clamp(d,0,lengthM);
+  if(course!==3)return plan(d,!!branch);
   if(course===3){
    // Oblique side projection: the turns have a shared axis and equal
    // crowns. Use the actual pitch and height, including eased transitions.
    const f=frame4(d);
    if(d<coil.start){
-    const slow=.5*(frame4(max(0,d-195)).x+frame4(d+195).x);
-    const y=62+clamp((f.x-slow)*.17-.14*f.y,-16,16);
-    return [18+110*d/coil.start,mix(y,77,ease((d-coil.start+135)/135))]
+    const [x,y]=plan(d,false),q=ease((d-coil.start+105)/105);
+    return [mix(x,128,q),mix(y,77,q)]
    }
    const x0=128,step=96/coil.count,exit=x0+step*coil.count;
    if(d<=coil.end){
-    const phase=coilPhase(d);
-    return [x0+step*(d-coil.start)/coil.lap+12.8*sin(phase),77-.6*f.y]
+    const phase=coilPhase(d),side=12.8*sin(phase);
+    const fade=ease(min(d-coil.start,coil.end-d)/14);
+    return [x0+step*(d-coil.start)/coil.lap+side*fade,77-.6*(f.y-frame4(coil.start).y)]
    }
    const u=(d-coil.end)/(lengthM-coil.end);
    return [mix(exit,244,u),mix(77,61,ease(u))-3*sin(u*TAU)]
   }
-  const g=splitAt(d);
-  let z=course===2?sunsetX(sunsetLine(d)):center(d);
-  let x=18+w*d/lengthM;
-  if(course===1){
-   const a=typeof branch==='object'?branch:null;
-   const f=!branch&&skyLegs.find(q=>d>=q.z&&d<=q.end);
-   const y=heightAt(d)+(a?lift(a):f?skyLift(f,(d-f.z)/f.len):0);
-   return [x,79-clamp((y-36)*.68,0,36)]
-  }
-  if(course===2){
-   // Project the same integrated path into the horizontal course strip.
-   const {start,end}=sunsetTurn;
-   if(d<start-68)x=18+(first-12-18)*(d/(start-68));
-   else if(d<start){
-    const t=(d-start+68)/68;
-    return [first-12*(1-t),mix(62+.39*sunsetX(start-68),62,t)]
-   }else if(d<=end)return viaduct(d);
-   else if(d<end+80){
-    const t=(d-end)/80;
-    return [last+t*9,mix(y0,62+.39*sunsetX(start+80),ease(t))]
-   }else x=last+9+(18+w-last-9)*(d-end-80)/(lengthM-end-80)
-  }
-  if(g===bay)z=bayMid(d,branch)[0]+(branch?23:0)*sin(PI*(d-g.end)/(g.merge-g.end));
-  else if(g?.cut){
-   const t=(d-g.end)/g.len;
-   z+=g.lane*(branch?6:-28)*sin(PI*t)**2
-  }else if(g){
-   const f=ease(min(d-g.end+9,g.merge-d)/15);
-   z+=deck(d,g,branch)[0]*f*(course===4?1.31:branch?1.86:1)
-  }
-  return [x,62+clamp(z*(course===4?.223:course===2?.39:.32),-18,18)]
+  return plan(d,!!branch)
  }
  const samples=course===1||course===2||course===3?640:300;
  const cuts=[],pts=[];
  for(let i=0;i<=samples;i++){const pt=xy(lengthM*i/samples);pts.push(pt);route.lineTo(...pt)}
- if(course===1)for(const g of skyLinks){
-  lower.moveTo(...xy(g.z,true));
-  for(let i=1;i<=20;i++)lower.lineTo(...xy(g.z+g.len*i/20,true))
- }
  if(course===2)for(const g of sunsetCuts){
   const path=new Path2D();
   for(let k=0;k<=32;k++)path.lineTo(...xy(g.end+g.len*k/32,true));
@@ -11612,7 +12049,7 @@ function buildStrip(){
 // markers across the road first, so an opponent ahead stays ahead on the map.
 function viaductDot(xy,d,x,y,placed){
  function clear(u,v){
-  if(v<40||v>92)return false;
+  if(u<8||u>254||v<40||v>92)return false;
   for(let i=0;i<placed.length;i++){
    const dx=placed[i][0]-u,dy=placed[i][1]-v;
    if(dx*dx+dy*dy<(i?100:182))return false
@@ -11642,13 +12079,12 @@ function drawMap(u){
  poly([110,11,123,17,110,23,113,17],acid);label('我',129,17,14,acid,'left');
  oval(176,17,5,5,'#ff8055',white,1);label('对手 ×'+(cars.length-1),188,17,14,'#ffd5c3','left');
  line(12,31,250,31,'#daeaff2e',1);
- if(course===1)paint(null,'#50e5ff',2.6,lower);
  if(course===2||!course)paint(null,course?'#86bff1':'#28f1dd',3,lower);
  paint(null,'#091627',9,route);paint(null,'#cfdae7',5,route);
  if(course===2)for(const shortcut of routeStrip.cuts)paint(null,'#3dfadb',2.9,shortcut);
  if(course===4){paint(null,'#22d9fe',3.7,lower);for(const d of dragonLocks){const [x,y]=xy(d);oval(x,y,3.7,3.7,'#ffa31a','#351328',1)}}
  const [mx,my]=xy(me.d,course===1?me:!!me.low);
- if(course===3||course===2&&me.d>=sunsetTurn.start&&me.d<=sunsetTurn.end){
+ if(course===3||course===1||course===4||course===2&&me.d>=sunsetTurn.start&&me.d<=sunsetTurn.end){
    const step=min(samples,floor(me.d*samples/lengthM));
    if(step!==routeStrip.step){
     if(step<routeStrip.step){routeStrip.step=-1;routeStrip.covered=new Path2D()}
@@ -11680,7 +12116,7 @@ function drawMap(u){
  for(const a of cars){
   if(a===me)continue;
   const [x,base]=xy(a.d,course===1?a:!!a.low);
-  if(course===3&&onCoil(a.d,45)||course===2&&a.d>=sunsetTurn.start-68&&a.d<=sunsetTurn.end+80){
+  if(course===1||course===3&&onCoil(a.d,45)||course===2&&a.d>=sunsetTurn.start-68&&a.d<=sunsetTurn.end+80){
    const [u,v]=viaductDot(xy,a.d,x,base,placed);
    if(u!==x||v!==base)line(x,base,u,v,'#ffae8599',1.3);
    placed.push([u,v]);continue
@@ -11821,8 +12257,10 @@ function hud(){
   if(onCoil(me.d)){
    const idx=coilIndex(me.d);
     const x=port?-122:-29,y=port?-1:30;
-    rect(x-48,y-13,96,26,'#080d2be6',9);
-    label('内环  '+(idx+1)+' / '+coil.count,x,y,16,coilColors[idx],'center',1,'#11142b')
+    const echo=echoRun?.visible;
+    rect(x-48,y-13,96,echo?44:26,'#080d2be6',9);
+    label('内环  '+(idx+1)+' / '+coil.count,x,y,16,coilColors[idx],'center',1,'#11142b');
+    if(echo)label('比上圈 '+(echoRun.diff>=0?'+':'')+echoRun.diff+' m',x,y+18,12,'#adffff')
    }else if(me.streak>1)label(me.streak+' 连中',port?-122:-24,port?0:30,16,acid,'center',2,'#101229');
   end()
  }
@@ -11837,7 +12275,7 @@ function hud(){
   for(let j=0;j<3;j++){const x=s*(8+j*11);c.globalAlpha=.68+.32*sin(T*9-j*1.6);line(x-3*s,-5,x+2*s,0,'#8eeeff',2.6);line(x+2*s,0,x-3*s,5,'#8eeeff',2.6)}
   end()
  }
- if(pick===3&&!me.cool&&!me.air&&!me.transfer&&!gapAt(me.d)&&!disabled(me)){
+ if(pick===3&&!me.cool&&!me.air&&!gapAt(me.d)&&!disabled(me)){
   const n=cars.filter(b=>inFrost(me,b)).length;
   if(n){at(X+(course===4&&!port?123:24)*u,Y+(port?177:209)*u,u);rect(-5,-14,123,29,'#08121ec9',5);label('可冰冻 '+n+' 辆车',56,1,14,'#95f5ff');end()}
  }
@@ -11870,7 +12308,7 @@ function hud(){
  if(duel&&!duel.host&&duel.frame&&performance.now()-duel.frame>1600){
   at(m,H*.46,u);rect(-109,-18,218,36,'#091429ec',12);label('等待房主同步…',0,0,17,white);end()
  }
- if(scene==='count'){let n=min(3,Math.ceil(count));const cy=port?H*.285:H*.185;label(n,m,cy,78*u,sun,'center',10,ink,true);label(course===1?'左右选落点   ·   金台连跳   蓝台再飞':course===4?(port?'蓝箱无敌 · 金箱超级加速':'J 加速    K 蓝箱无敌 / 金箱加速    L 专属技能'):port?'左上道具 · 左下加速':'A/D 转向   J 加速   L 使用'+animals[pick][6],m,B-(port?151:64)*u,17*u,white,'center',5)}
+ if(scene==='count'){let n=min(3,Math.ceil(count));const cy=port?H*.285:H*.185;label(n,m,cy,78*u,sun,'center',10,ink,true);label(course===1?'左右选落点   ·   金台连跳   蓝台再飞':course===4?'金桥抢速   ·   蓝桥补气进工厂':port?'左上道具 · 左下加速':'A/D 转向   J 加速   L 使用'+animals[pick][6],m,B-(port?151:64)*u,17*u,white,'center',5)}
  }
 }
 // The garage overlay and animated WebGL scene have independent canvases.
@@ -11898,7 +12336,7 @@ function draw(){
 function key(e){if(room.open||inspectPose)return;if(e.type==='keyup'){delete keys[e.code];return}if(e.repeat)return;if(e.target.tagName==='BUTTON'&&(e.code==='Enter'||e.code==='Space'))return;keys[e.code]=true;unlock();if(e.code==='KeyC'&&(scene==='race'||scene==='count'))switchView();
  if(e.code==='Escape'||e.code==='KeyP'){if(help){help=false;redrawUI=true}else if(scene==='pause')resume();else pause();return}
  if(help)return;
- if(scene==='race'){if(e.code==='Space')honk();if(e.code==='KeyK')useLoot(me);if(e.code==='KeyJ')nitro();if(e.code==='KeyL')usePower(me)}
+ if(scene==='race'){if(e.code==='Space')honk();if(e.code==='KeyJ')nitro();if(e.code==='KeyL')usePower(me)}
  if(scene==='menu'){if(e.code==='Digit1'||e.code==='Digit2'||e.code==='Digit3'||e.code==='Digit4'||e.code==='Digit5')selectCourse(+e.code.slice(-1)-1);if(e.code==='ArrowLeft'||e.code==='KeyA')choose(pick-1);if(e.code==='ArrowRight'||e.code==='KeyD')choose(pick+1)}
  if(e.code==='Enter'||e.code==='Space'){e.preventDefault();if(scene==='menu'||scene==='end'&&!duel)start();else if(scene==='pause')resume()}
 }
