@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta name="rally-build" content="dfefb273e68d26"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
+<html lang="zh-CN"><head><meta name="rally-build" content="afb26710569c7f"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
 <style>
 *{box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}html,body,main{margin:0;width:100%;height:100%;overscroll-behavior:none;overflow:hidden;background:#72def9}main{position:fixed;inset:0;width:100%;height:100dvh;max-height:var(--visible-h,100%);max-width:var(--visible-w,100%)}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}button{position:absolute;border:0;background:transparent;border-radius:18px;cursor:pointer;padding:0;outline:none}button:focus-visible{outline:4px dashed white;outline-offset:3px}#safe{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
 #boot{position:fixed;inset:0;z-index:10;background:radial-gradient(ellipse at 50% 30%,#22b8ce 0%,#06638a 47%,#042542 100%);display:grid;place-content:center;justify-items:center;font:650 15px system-ui,sans-serif;color:#f8ffff}
@@ -4803,7 +4803,7 @@ const startTrack=Number(new URLSearchParams(location.search).get('track'))-1;
 let course=Number.isInteger(startTrack)&&tracks[startTrack]?startTrack:([0,1,2,3,4][+storeGet('course',0)]||0),lengthM=tracks[course].len;
 if(lookLi&&studioDriver){pick=Number(studioDriver[1]??1);course=0;lengthM=tracks[0].len}
 function selectCourse(i){course=i;lengthM=tracks[i].len;save('course',i);chime(3+i*3);redrawUI=true}
-const bestKey=()=>course===2?'bestSunsetCut'+lengthM:course===4?'bestCandyDrop2':course===3?'bestInsideCoil':'bestLong1_'+course;
+const bestKey=()=>course===2?'bestSunsetCut'+lengthM:course===4?'bestCandyDrop2':course===3?'bestInsideCoil4':'bestLong1_'+course;
 const cruise=25.7*1.5, nitroGain=15*2, nitroSeconds=2.36*1.5, wheelGain=nitroGain*1.5;
 let layoutDirty=true;
 let displayMode=clamp(Number(storeGet('layout',0))||0,0,2),turnScreen=0;
@@ -5068,7 +5068,7 @@ function previewRoute(x,y,u){
  at(x,y,u);
  rect(0,0,width,h,'#062541ec',14,'#f6fcff99',1.3);
  label((lengthM/1000).toFixed(2)+' km',tab/2+3,h*.33,port?15:19,'#fff8e8');
- label(['跨海窄桥','跳台飞跃','内弯近道','内壁螺旋','糖翼双线'][course],tab/2+3,h*.705,port?13:16,'#76eddb');
+ label(['跨海窄桥','跳台飞跃','内弯近道','四圈螺旋','糖翼双线'][course],tab/2+3,h*.705,port?13:16,'#76eddb');
  line(tab,9,tab,h-9,'#c9eff44d',1);
  at(tab+13-18*k,h/2-62*(h-17)/40,k,0,(h-17)/40);
  paint(null,'#419dbc',4.5,lower);paint(null,'#07182a',7,route);paint(null,'#fff5d3',3.4,route);
@@ -8751,7 +8751,7 @@ function auto3(a,show=false){
 
 // A single horizontal axle, like a spring seen from inside. Each revolution
 // returns to the same height on the next strip of the cylinder.
-const coil={start:2896,lap:210,count:3,advance:24.2,blend:14};
+const coil={start:2896,lap:158,count:4,advance:28,blend:12};
 coil.end=coil.start+coil.lap*coil.count;
 const winding=Array.from({length:coil.count},(_,i)=>[coil.start+i*coil.lap,coil.lap]);
 const loops=[[205,300,-64],[2403,301,65]];
@@ -8791,19 +8791,15 @@ function coilPhase(d){
  return s*TAU/lap
 }
 function onCoil(d,margin=0){return d>=coil.start-margin&&d<=coil.end+margin}
-function loopLift(d){
- if(!onCoil(d,36))return 0;
- const a=frame4(d),b=frame4(d+16);
- return clamp(((b.x-a.x)*a.U[0]+(b.y-a.y)*a.U[1]+(b.z-a.z)*a.U[2])/16,0,.36)
-}
 function orbitAxes(d){
  const [yaw,pitch,bank]=orbitAngles(d),a=cos(yaw),v=sin(yaw);
  if(onCoil(d,coil.blend)){
   const angle=coilPhase(d),c=cos(angle),p=sin(angle);
   // The road normal always points towards the axle, even overhead.
-  // A small change of lead within each turn gives the steering some load.
+  // Move furthest sideways on the verticals. Low lateral speed at the
+  // bottom keeps the approach and exit clear of the adjoining turns.
   const w=coil.blend,m=ease((d-coil.start+w)/(w*2))*ease((coil.end+w-d)/(w*2));
-  const s=m*(coil.advance/coil.lap+.088*cos(2*angle)),b=sqrt(1-s*s);
+  const s=m*(coil.advance/coil.lap-.065*cos(2*angle)),b=sqrt(1-s*s);
   const R=[a*b-v*c*s,-p*s,v*b+a*c*s],U=[-v*p,c,a*p],F=[v*c*b+a*s,p*b,-a*c*b+v*s];
   return {yaw,pitch:angle,bank:0,R,U,F}
  }
@@ -8816,21 +8812,17 @@ function orbitAxes(d){
 function coilTraffic(a,d){
  return course===3&&a!==me&&onCoil(d,45)&&onCoil(a.d,26)&&abs(a.d-d)>coil.lap*.5
 }
-function coilView(d){
- if(course!==3||!onCoil(d,55)||cockpit)return 0;
- let near=0;
- for(const a of cars){
-  if(a===me||a.finish||!onCoil(a.d,44))continue;
-  const delta=a.d-d-coil.lap;
-  const entering=ease((a.d-coil.start+44)/56)*ease((coil.end+44-a.d)/60);
-  near=max(near,entering*ease((delta+66)/57)*ease((92-delta)/70))
- }
- // Open the right shoulder on approach. No snapping to a target or
- // change to driving controls when another car pulls alongside.
- return ease((d-coil.start+55)/68)*ease((coil.end-coil.lap+47-d)/64)*(.23+.77*near)
+// Camera steering follows bends in the road. The inside of a loop uses
+// exactly the straight's car-relative rig, with no target tracking or zoom.
+function orbitLook(d,ahead){
+ // Keep the lead sample from pulling the camera towards the exit bend
+ // while the car is still upside down or making the transition to level.
+ if(d<coil.start-55||d>coil.end+coil.blend+18)return starTurn(d+ahead);
+ if(d<=coil.end+coil.blend)return 0;
+ return starTurn(d+ahead)*ease((d-coil.end-coil.blend)/18)
 }
 function coilIndex(d){return clamp(floor((d-coil.start)/coil.lap),0,coil.count-1)}
-const coilColors=['#41ecff','#ffab45','#ff70d0'];
+const coilColors=['#41ecff','#ffab45','#ff70d0','#79ffac'];
 function frame4(d){
  const n=clamp(floor(d)+40,0,tracks[3].len+290);
  if(!orbitSpline.length)orbitSpline.push({x:0,y:0,z:40,...orbitAxes(-40)});
@@ -9019,6 +9011,7 @@ function bayWorld(z,short,x,y){
 const bayMetric=[[],[]],bayLengths=[0,0];
 function measureCoast(){
  for(let i=0;i<2;i++){
+  bayLengths[i]=0;
   let prev=bayMid(bay.end,i);
   for(let z=bay.end;z<bay.merge;z++){
    const p=bayMid(z+1,i),m=Math.hypot(p[0]-prev[0],p[1]-prev[1],p[2]-prev[2]);
@@ -10723,8 +10716,9 @@ function seatCamera(d){
  const y=1.68+(a.id===0?.13:a.id===5?-.044:a.id===9||a.id===8?.085:a.id===1||a.id===7?-.068:0)+.014*sin(21*elapsed)*min(1,a.v/20);
  cam.position.set(0,y,.39).applyMatrix4(cabMatrix);
  cam.up.set(0,1,0).transformDirection(cabMatrix);
- cam.lookAt(povEye.set(-a.vx*.5+(course===2?clamp(switchYaw(d+10)-switchYaw(d),-.43,.43)*4.1:course===3?starTurn(d+7)*1.19:0),y-1.27+(course===3?4.85*loopLift(d):0),-10).applyMatrix4(cabMatrix));
- cam.rotateZ(-.016*wheelVal);cam.clearViewOffset();cam.fov=(port?87:68)+paceCam*4+rushCam*7;
+ // Use one fixed horizon for the whole star course, including vertical entries.
+ cam.lookAt(povEye.set(-a.vx*.5+(course===2?clamp(switchYaw(d+10)-switchYaw(d),-.43,.43)*4.1:course===3?orbitLook(d,7)*1.19:0),y-(course===3?.42:1.27),-10).applyMatrix4(cabMatrix));
+ cam.rotateZ(-.016*wheelVal);cam.clearViewOffset();cam.fov=(port?87:course===3?70:68)+paceCam*4+rushCam*7;
 }
 function interior(a){
  const f=paintwork[a.id],accent=animals[a.id][9],paw=armsPaint[a.id],vel=min(1,a.v/(cruise+nitroGain));
@@ -10926,7 +10920,7 @@ function render3(){
  pop()
  }
  }else{
- const rollerAhead=course>=2&&items.find(o=>o.type==='roller'&&o.z>me.d-9&&o.z<me.d+61);
+ const rollerAhead=course>=2&&items.find(o=>o.type==='roller'&&o.z>me.d-9&&o.z<me.d+61&&!(course===3&&onCoil(o.z,65)));
  const clearance=rollerAhead?ease((61-rollerAhead.z+me.d)/30)*ease((rollerAhead.z-me.d+9)/22):0;
  const gridCam=scene==='count'?ease(count/1.9):0;
  const sweepCam=me.chain?ease(min(me.chain,chainTime-me.chain)/chainExtend):0;
@@ -10985,20 +10979,17 @@ function render3(){
   if(me.flight)look[1]-=2.6*sin(PI*me.air)
  }
  if(me.fall)look[1]-=2.6*sin(PI*me.fall);
- const beside=coilView(d);
  if(course===3){
   const f=frame4(d),h=3.79+1.22*wheelOpen(me)+clearance*1.65+gridCam*6.3+up*.65+sweepCam*8.5+((me.id===0||me.id===9)?.68:0)+lift(me)*(me.orb?.93:me.flight?1.2:me.slam?.82:.53);
-  const turn=starTurn(d+8),lead=starTurn(d+17),arc=abs(turn)*.61+abs(lead)*.39;
-  const narrow=clamp((1.48-W/H)/1.02,0,1);
-  cam.position.set(...onFrame(f,lat+shake-.87*turn-(2.15+8.9*narrow)*beside,h+.71*arc+4*beside,-dist-(4.48+1.14*narrow)*beside));
+  const turn=orbitLook(d,8),lead=orbitLook(d,17),arc=abs(turn)*.61+abs(lead)*.39;
+  cam.position.set(...onFrame(f,lat+shake-.87*turn,h+.71*arc,-dist));
   cam.up.set(...f.U);
   look=onFrame(f,lat*.89,1.65+((me.id===0||me.id===9)?.41:0)+lift(me)*(me.orb?.76:me.flight?1.03:me.slam?.68:.54)-gridCam*6+up*.66-sweepCam*7.4,11);
   if(me.flight)look=onFrame(f,lat*.9,1.68+lift(me)*.82,11);
-  const tilt=loopLift(d);
-  for(let i=0;i<3;i++)look[i]+=f.R[i]*(1.27*turn+1.02*lead+(10.25+.04*narrow)*beside)+f.U[i]*(arc*.24+6.7*tilt)
+  for(let i=0;i<3;i++)look[i]+=f.R[i]*(1.27*turn+1.02*lead)+f.U[i]*arc*.24
  }
- cam.lookAt(...look);cam.rotateZ(-wheelVal*.024);cam.fov=(port?max(60,min(82,42*H/W)):54)+sweepCam*17+beside*(11+9*clamp((1.48-W/H)/1.02,0,1))+(course===3?6:0)+paceCam*4.8+rushCam*9+(me.flight?6*sin(me.air*PI):0);
- if(cockpit){seatCamera(d);if(!me.ball)interior(me)}else cam.setViewOffset(W,H,0,H*(inBay()?(port?.079:.094+.034*(1-ease((d-16)/29))):port?.065:.105),W,H);
+ cam.lookAt(...look);cam.rotateZ(-wheelVal*.024);cam.fov=(port?max(60,min(82,42*H/W)):54)+sweepCam*17+(course===3?(port?6:8):0)+paceCam*4.8+rushCam*9+(me.flight?6*sin(me.air*PI):0);
+ if(cockpit){seatCamera(d);if(!me.ball)interior(me)}else cam.setViewOffset(W,H,0,H*(inBay()?(port?.079:.094+.034*(1-ease((d-16)/29))):port?.065:course===3?.055:.105),W,H);
  cam.updateProjectionMatrix();cam.updateMatrixWorld();
  inView.setFromProjectionMatrix(trafficVP.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
  scenery3();
@@ -11177,12 +11168,12 @@ function buildStrip(){
    if(d<coil.start){
     const slow=.5*(frame4(max(0,d-195)).x+frame4(d+195).x);
     const y=62+clamp((f.x-slow)*.17-.14*f.y,-16,16);
-    return [18+125*d/coil.start,mix(y,77,ease((d-coil.start+135)/135))]
+    return [18+110*d/coil.start,mix(y,77,ease((d-coil.start+135)/135))]
    }
-   const x0=143,step=26,exit=x0+step*coil.count;
+   const x0=128,step=96/coil.count,exit=x0+step*coil.count;
    if(d<=coil.end){
     const phase=coilPhase(d);
-    return [x0+step*(d-coil.start)/coil.lap+14.2*sin(phase),77-.446*f.y]
+    return [x0+step*(d-coil.start)/coil.lap+12.8*sin(phase),77-.6*f.y]
    }
    const u=(d-coil.end)/(lengthM-coil.end);
    return [mix(exit,244,u),mix(77,61,ease(u))-3*sin(u*TAU)]
@@ -11420,15 +11411,17 @@ function hud(){
  label('KM/H',17,4,13,acid,'left',.8,'#162231',true);end();
  if(course===4){at(R-14*u,Y+86*u,u);label('糖门 '+me.gates+'/6  ·  穿环 '+me.rings+'/5',0,0,15,'#95ffff','right',3,ink);end()}
  if(course===3){
-  at(R-36*u,Y+82*u,u);
+   // Keep the adjacent lane clear. Portrait has a single row above the hint.
+   at(port?R-36*u:X+213*u,Y+(port?86:26)*u,u);
   rect(-74,-14,93,27,'#0d0c2cd6',8);
   oval(-58,-1,6,6,null,acid,2.5);
   label(me.rings+' / '+orbitGates.length,-19,0,15,white);
   if(onCoil(me.d)){
    const idx=coilIndex(me.d);
-   rect(-77,14,96,26,'#080d2be6',9);
-   label('内环  '+(idx+1)+' / '+coil.count,-29,27,16,coilColors[idx],'center',1,'#11142b')
-  }else if(me.streak>1)label(me.streak+' 连中',-24,28,16,acid,'center',2,'#101229');
+    const x=port?-122:-29,y=port?-1:30;
+    rect(x-48,y-13,96,26,'#080d2be6',9);
+    label('内环  '+(idx+1)+' / '+coil.count,x,y,16,coilColors[idx],'center',1,'#11142b')
+   }else if(me.streak>1)label(me.streak+' 连中',port?-122:-24,port?0:30,16,acid,'center',2,'#101229');
   end()
  }
  const warning=items.find(o=>!o.cleared&&['wall','hay','cargo','drone','roller','hammer'].includes(o.type)&&o.z>me.d+3&&o.z<me.d+max(92,me.v*1.63));
