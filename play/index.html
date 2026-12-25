@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta name="rally-build" content="0638de8cceada2"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
+<html lang="zh-CN"><head><meta name="rally-build" content="cc302c4a6e319d"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
 <style>
 *{box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}html,body,main{margin:0;width:100%;height:100%;overscroll-behavior:none;overflow:hidden;background:#72def9}main{position:fixed;inset:0;width:100%;height:100dvh;max-height:var(--visible-h,100%);max-width:var(--visible-w,100%)}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}button{position:absolute;border:0;background:transparent;border-radius:18px;cursor:pointer;padding:0;outline:none}button:focus-visible{outline:4px dashed white;outline-offset:3px}#safe{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
 #boot{position:fixed;inset:0;z-index:10;background:radial-gradient(ellipse at 50% 30%,#22b8ce 0%,#06638a 47%,#042542 100%);display:grid;place-content:center;justify-items:center;font:650 15px system-ui,sans-serif;color:#f8ffff}
@@ -8797,8 +8797,9 @@ function auto3(a,show=false){
  }else{
 
   const jumpPitch=a.flight?.down?0:a.air>0?-(a.flight?.32:.21)*cos(PI*a.air/a.duration):0;
-  const soften=course===1&&a.flight?ease((a.flight.end-a.d)/13)*(a.flight.leg>1?ease((a.d-a.flight.z)/12):ease((a.d-a.flight.z+7)/15)):course!==2?1:a.flight?ease((a.d-a.flight.z)/9)*ease((a.flight.end-a.d)/13):a.fall?sin(PI*a.fall):1;
-  group(0,show?0:lift(a),0,0,show?(a.cue?.pitch||0):jumpPitch*soften,0)
+  const soften=course!==2?1:a.flight?ease((a.d-a.flight.z)/9)*ease((a.flight.end-a.d)/13):a.fall?sin(PI*a.fall):1;
+  const pitch=a.flight?.sky?skyCarAngle(a):jumpPitch*soften;
+  group(0,show?0:lift(a),0,0,show?(a.cue?.pitch||0):pitch,0)
  }
  group(0,0,0);
  for(let j of [-1,1])for(let dir of [-1,1]){
@@ -9347,7 +9348,8 @@ function routeAnchor(z,l,y,a,yaw=0){
  let q=racerPoint(z,l,y,a),p=racerPoint(z-.35,l,y,a),r=racerPoint(z+.35,l,y,a);
  const edge=abs(q[1]-p[1])>2||abs(r[1]-q[1])>2;
  if(course===1){
-  group(...q,-heading(z),skyAttitude(z,a.flight));
+  // Rotate around the chassis, never about an airborne car's shadow.
+  group(...q,-heading(z),a.flight?0:skyAttitude(z,null));
   if(yaw)stack[level].multiply(yawOnSlope.makeRotationY(yaw));
   return
  }
@@ -11039,6 +11041,30 @@ function skyAttitude(d,g){
  const lip=g.leg===1?Math.atan((heightAt(g.z)-heightAt(g.z-5))/5):runway;
  return mix(mix(runway,lip,.45*ease((d-g.z)/7)),chord,ease((d-g.z)/16))*ease((g.end-d)/19)+runway*(1-ease((g.end-d)/19))
 }
+function skyCarAngle(a){
+ const g=a.flight,d=a.d;
+ const angle=skyAttitude(d,g);
+ if(!g||g.down)return angle;
+ return angle-.32*cos(PI*a.air)*ease((d-g.z)/12)*ease((g.end-d)/13)
+}
+const skyRear=new THREE.Vector3();
+function skyRearEdge(a){
+ const angle=skyCarAngle(a),back=2.28*roadsters.variants[a.id].base;
+ const yaw=heading(a.d),z=back*cos(angle);
+ const [x,h,w]=loc(a.d,a.x*6.55,lift(a)-back*sin(angle)+.16);
+ skyRear.set(x-z*sin(yaw),h,w+z*cos(yaw)).project(cam);
+ return (1-skyRear.y)*.5
+}
+function frameSkyCar(a){
+ // Leave a clear band between the rear bumper and the speedometer even
+ // when the road or the chase camera pitches steeply. Soft limit in pixels.
+ const edge=skyRearEdge(a);
+ const k=port?min((R-X)/430,(B-Y)/610)*.8:min((R-X)/980,(B-Y)/530);
+ const room=(B-(port?54:59)*k)/H-.046;
+ const u=edge-room;
+ const shift=.5*(u+sqrt(u*u+.00062));
+ if(shift>.0006)cam.setViewOffset(W,H,0,cam.view.offsetY+H*min(.46,shift),W,H)
+}
 function seatCamera(d){
  const a=me,g=a.flight;
  const sway=course===1?(a.airSteer||0):a.vx;
@@ -11047,7 +11073,7 @@ function seatCamera(d){
  const landEase=(course===2||course===3)&&g?ease((d-g.z)/10)*ease((g.end-d)/16):1;
  const inSky=g?.sky?skyBlend(d,g):0;
  // Look through the next ring, then over the bonnet at the landing marker.
- const pitch=g?.sky?inSky*Math.atan(4*g.h/g.len*((g.index===8?.74-.96*(1-a.air):.075)-(1-a.air))):g?Math.atan((2*a.air-1)*4*g.h/g.len)*.75*landEase:0;
+ const pitch=g?.sky?skyAttitude(d,g)+inSky*Math.atan(4*g.h/g.len*((g.index===8?.74-.96*(1-a.air):.075)-(1-a.air))):g?Math.atan((2*a.air-1)*4*g.h/g.len)*.75*landEase:0;
  const bank=a.stunt?.14*sin(TAU*a.air)*a.stunt:0;
  group(0,0,0,0,pitch,bank+(a.load||0)*.36);
  cabMatrix.copy(stack[level]);pop();pop();
@@ -11266,6 +11292,10 @@ function render3(){
  const up=watching?floatHeight(watching.orb)*ease((watching.d-me.d+2)/6)*ease((34-watching.d+me.d)/8):0;
  let d=me.d,boost=me.boost>0||me.ball>0||me.turbo>0,dist=(inBay()?(port?10.4:7.43+1.436*(1-ease((d-16)/29))):port?10:8.66)+((me.id===0||me.id===9)?.68:0)+floatHeight(me.orb)*.55+gridCam*8+sweepCam*3.4+up*.58+wheelOpen(me)*1.76;
  const follow=branchCamera(d);
+ if(course===1&&me.flight?.sky){
+  const fly=skyBlend(d,me.flight);
+  dist+=fly*(port?1.1:2.9-1.3*rushCam)
+ }
  let a=roadHeading(d,me),lat=me.x*mix(port?6:5.11,6.55,follow),[x,ground,z]=racerPoint(d,lat,0,me);
  let shake=flash>0?.084*sin(T*108):0;
  cam.position.set(x-dist*sin(a)+shake,ground+3.32+1.22*wheelOpen(me)+clearance*1.76+gridCam*6.5+up*.65+sweepCam*8.2+(me.fall?(course===2?sin(PI*me.fall)*.34:me.fall*1.4):0)+((me.id===0||me.id===9)?.74:0)+lift(me)*(me.orb?.93:me.launchEnd?1.1:me.flight?1.21:me.slam?.82:.49)+.14*sin(me.land*18),z+dist*cos(a));
@@ -11291,7 +11321,7 @@ function render3(){
   const dip=pass*ease((p-.14)/.62),slope=(heightAt(g.end)-heightAt(g.z))/g.len;
   const extra=pass*(2.95+min(1.75,g.h*.059))+dip*3.25;
   cam.position.y+=extra-lift(me)*.21*pass;
-  look[1]=mix(look[1],ground+lift(me)+1.5+12*slope+.65*pass-2.48*dip,pass);
+  look[1]=mix(look[1],ground+lift(me)+1.36+5*slope+.05*pass-2.48*dip,pass);
   look[0]+=pass*clamp((g.lane*6.55-lat)*.15,-.82,.82)*ease((p-.34)/.43)
  }
  if(course===4){
@@ -11340,6 +11370,7 @@ function render3(){
  cam.lookAt(...look);cam.rotateZ(-wheelVal*.024);cam.fov=(port?max(60,min(82,42*H/W)):54)+sweepCam*17+(course===3?(port?6:8):0)+paceCam*4.8+rushCam*9+(me.flight&&!me.flight.down?6*sin(me.air*PI):0);
  if(cockpit){seatCamera(d);if(!me.ball)interior(me)}else cam.setViewOffset(W,H,0,H*(inBay()?(port?.079:.094+.034*(1-ease((d-16)/29))):course===1?(port?.037:.046)-(me.flight?.sky?skyBlend(d,me.flight)*.052:0):port?.065:course===3?.055:.105),W,H);
  cam.updateProjectionMatrix();cam.updateMatrixWorld();
+ if(course===1&&!cockpit)frameSkyCar(me);
  inView.setFromProjectionMatrix(trafficVP.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
  scenery3();
  for(let o of items)if(o.z-d<(course===1?189:133)&&(o.z-d>-9||o.type==='skyCut'&&me.launchAt===o.z)&&(!o.cleared||elapsed-o.cleared<.48)&&(o.type!=='pad'||!(o.got&(1<<me.slot))))obstacle(o);
