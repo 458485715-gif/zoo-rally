@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta name="rally-build" content="2f9ec54cc10cd1"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
+<html lang="zh-CN"><head><meta name="rally-build" content="7442facd53a852"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
 <style>
 *{box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}html,body,main{margin:0;width:100%;height:100%;overscroll-behavior:none;overflow:hidden;background:#72def9}main{position:fixed;inset:0;width:100%;height:100dvh;max-height:var(--visible-h,100%);max-width:var(--visible-w,100%)}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}button{position:absolute;border:0;background:transparent;border-radius:18px;cursor:pointer;padding:0;outline:none}button:focus-visible{outline:4px dashed white;outline-offset:3px}#safe{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
 #boot{position:fixed;inset:0;z-index:10;background:radial-gradient(ellipse at 50% 30%,#22b8ce 0%,#06638a 47%,#042542 100%);display:grid;place-content:center;justify-items:center;font:650 15px system-ui,sans-serif;color:#f8ffff}
@@ -5189,7 +5189,9 @@ function modal(title,sub,rows,actions){
  actions.forEach(([t,fn],i)=>cta(x,y+(actions.length===3?69+i*65:actions.length===1?174:121+i*73)*k,292*k,58*k,t,fn,!i))
 }
 // Load signalling only after a player chooses a room or opts into public play.
-let duel=null,peerLoading=null;
+let duel=null,peerLoading=null,directRooms=false;
+const roomGateway='';
+const useRoomRelay=()=>!!roomGateway&&!directRooms;
 const room=document.createElement('dialog');
 room.id='duel-room';room.setAttribute('aria-label','多人PVP');
 room.innerHTML=`<style>
@@ -5264,6 +5266,7 @@ room.innerHTML=`<style>
 #duel-room .ways .fresh{margin-top:8px;background:transparent;color:#ffdf6c;border:1px solid #88aec1;font-size:14px;height:38px}
 #duel-room .ways .fresh:active{background:#2e4a64}
 #duel-room .ways .quick-note{color:#beddec}
+#duel-room .switch-link{width:auto;margin:7px auto 0;padding:0 13px;height:34px;background:#112f4a;border:1px solid #508699;color:#94edff;font-size:13px}
 #duel-room .matching{color:#86e2ff}
 #duel-room footer:empty{display:none}
 @media(max-height:500px) and (min-width:570px){
@@ -5307,7 +5310,7 @@ room.innerHTML=`<style>
 #duel-room[data-turn="1"] .versus,#duel-room[data-turn="1"] .tip,#duel-room[data-turn="1"] .course{margin:4px 0}
 #duel-room[data-turn="-1"] .ways{grid-template-columns:1fr}
 #duel-room[data-turn="-1"] .course{position:static}
-</style><button id="duel-close" aria-label="关闭房间">×</button><h2><em>多人PVP</em> <span style="font:600 12px system-ui;color:#a9c4df">联机 19</span></h2><section></section>`;
+</style><button id="duel-close" aria-label="关闭房间">×</button><h2><em>多人PVP</em> <span style="font:600 12px system-ui;color:#a9c4df">联机 20</span></h2><section></section>`;
 document.body.append(room);
 const pane=room.querySelector('section');
 function closeDuel(){
@@ -5335,8 +5338,11 @@ function openDuel(error=''){
  <article><h3>随机对手</h3>
  <small>无需房号，和同时在线的车手同场。赛道跟随房主，不加入好友房。</small>
  <button class="quick">快速匹配</button>
- <small class="quick-note">公开匹配会与陌生人直连，对方可能看到你的网络地址。</small></article>
- </div><small>使用 PeerJS 直连，必要时由房内车手转接。其他车手可能看到你的网络地址。</small>`;
+  <small class="quick-note">${useRoomRelay()?'同一场比赛最多 3 人。':'公开匹配会与陌生人直连，对方可能看到你的网络地址。'}</small></article>
+  </div><small>${useRoomRelay()?'房间中继只转发联机消息，双方请选择同一模式。':'使用 PeerJS 直连，必要时由房内车手转接。其他车手可能看到你的网络地址。'}</small>
+  ${roomGateway?'<button class="switch-link">'+(directRooms?'改用房间中继':'改用直连')+'</button>':''}`;
+ const change=pane.querySelector('.switch-link');
+ if(change)change.onclick=()=>{directRooms=!directRooms;openDuel()};
  const field=pane.querySelector('input'),note=pane.querySelector('footer');note.textContent=error;
  if(error)room.scrollTop=0;
  const last=storeGet('room','');
@@ -5349,13 +5355,15 @@ function openDuel(error=''){
  pane.querySelector('.quick').onclick=()=>connectDuel(true,null,'public');
  field.oninput=()=>field.value=field.value.replace(/\D/g,'');
  pane.querySelector('form').onsubmit=e=>{e.preventDefault();if(!/^\d{6}$/.test(field.value)){note.textContent='请输入完整的 6 位房间号';return}
- const code=field.value;field.blur();connectDuel(false,code,'shared')}
+ const code=field.value;field.blur();connectDuel(true,code,'shared')}
 }
 function peerLibrary(){
  if(window.Peer)return Promise.resolve();
  if(!peerLoading)peerLoading=new Promise((ok,no)=>{
   const script=document.createElement('script');script.src='./peerjs-1.5.5.min.js';
-  script.onload=ok;script.onerror=()=>{peerLoading=null;script.remove();no()};
+  const failed=()=>{clearTimeout(limit);script.onerror=script.onload=null;peerLoading=null;script.remove();no()};
+  const limit=setTimeout(failed,12000);
+  script.onload=()=>{if(!window.Peer)return failed();clearTimeout(limit);ok()};script.onerror=failed;
   document.head.append(script)
  });
  return peerLoading
@@ -5382,14 +5390,14 @@ function stopHelper(r){
  if(h){clearTimeout(h.retry);h.peer?.destroy()}
 }
 function stopDuelNetwork(r){
- clearInterval(r.timer);stopHelper(r);r.peer?.destroy()
+ clearInterval(r.timer);stopHelper(r);for(const p of r.pending||[])p.cancel?.();r.peer?.destroy();r.socket?.close()
 }
 function updateHelper(r,enabled){
  if(!enabled){
   if(!r.helper?.path)stopHelper(r);
   return
  }
- if(r.helper||r.host||r.via||!r.line?.open)return;
+ if(r.socket||r.helper||r.host||r.via||!r.line?.open)return;
  const h=r.helper={};
  const listen=()=>{
   if(duel!==r||r.helper!==h||h.path)return;
@@ -5521,7 +5529,7 @@ function lobby(){
    grid.append(btn)
   })
  }
- pane.querySelector('.course').innerHTML=tracks[course].title+'　'+n+'/3　'+roomTitle;
+ pane.querySelector('.course').innerHTML=tracks[course].title+'　'+n+'/3　'+roomTitle+(r.socket?" · 中继":roomGateway?" · 直连":"");
  pane.querySelector('.versus').innerHTML=players;
  const note=pane.querySelector('.net-info');
  const routed=r.host?r.links.some(q=>q.parent):r.routed;
@@ -5568,7 +5576,7 @@ async function connectDuel(host,code,mode='fresh',pool=0,retry=0){
  code=quick?'open-'+protocol+'-'+pool:code||String(100000+random()%900000);
  const prefix='zoo458-duel3-',now=performance.now();
  const via=!host&&retry===2;
- const r=duel={host,code,mode,course,via,helperID:prefix+code+'-seat2',phase:'link',since:now,links:[],seat:0,slots:[emptySeat()]};
+ const r=duel={host,code,mode,course,via,helperID:prefix+code+'-seat2',phase:'link',since:now,pending:new Set(),links:[],seat:0,slots:[emptySeat()]};
  pane.innerHTML=quick?'<p role="status">正在寻找空位…</p>':'<p role="status">正在连接房间…</p>';
  const fail=msg=>{
   if(duel!==r)return;
@@ -5584,7 +5592,7 @@ async function connectDuel(host,code,mode='fresh',pool=0,retry=0){
   if(duel!==r||r.phase!=='link')return;
   if(retry<2)return reconnect(false,code,pool,2);
   if(via)return reconnect(false,code,pool,3);
-   fail('无法连接房主和房内车手。请让房主保持游戏在前台，确认大家已刷新至联机 19。')
+  fail('已找到房间，但设备间连接失败。请双方刷新至联机 20，尝试连接同一可互访的 Wi-Fi。')
  }
  if(!host)linkStatus((quick?'匹配到车手':'正在加入房间 '+code)+(via?'，尝试由房内车手转接…':retry?'，正在重试…':'…'));
  function reconnect(asHost,nextCode,nextPool,nextRetry){
@@ -5599,9 +5607,14 @@ async function connectDuel(host,code,mode='fresh',pool=0,retry=0){
  r.nextPool=nextPool;
  r.timer=setInterval(()=>{
   const t=performance.now();if(r!==duel)return;
+   if(r.socket&&r.welcomed){
+    if(t-r.lastResponse>22000)return fail('房间服务已断开，请重新进入。');
+    if(host&&!r.links.length&&r.socket.readyState===1&&t-r.lastResponse>6500)r.socket.send('["alive"]')
+   }
   if(!host&&r.phase==='link'&&r.line?.open)sendDuel(['join',protocol]);
-  if(r.phase==='link'&&t-r.since>(!host&&r.line&&!r.line.open&&retry<3?6000:16500)){
-   if(!host&&r.line)return retryRoom();
+  if(r.phase==='link'&&t-r.since>(!host&&r.line&&!r.line.open&&retry<3?(via?5000:9200):15500)){
+   if(r.socket)return fail('房间响应超时，请重试或让双方都切到直连。');
+    if(!host&&r.line)return retryRoom();
    return fail('联机服务连接超时，请重试。')
   }
   if(host&&r.phase==='lobby'&&r.peer?.disconnected&&t-r.offlineAt>12000)
@@ -5612,11 +5625,54 @@ async function connectDuel(host,code,mode='fresh',pool=0,retry=0){
   }
  },1500);
  try{
-  await peerLibrary();if(duel!==r)return;
+   if(useRoomRelay()){
+    // All seats of a room share one authority. A failed relay must never
+    // silently create an unrelated PeerJS room with the same digits.
+    const socket=r.socket=new WebSocket(roomGateway+'/race/'+protocol+'/'+mode+'/'+(quick?'open':code));
+    const channels=new Map();
+    const push=packet=>{if(duel===r&&socket.readyState===1)socket.send(JSON.stringify(packet))};
+    function seatLine(id){
+     if(channels.has(id))return;
+     const events={},line={
+      peer:id,dataChannel:socket,
+      get open(){return channels.get(id)===events&&socket.readyState===1},
+      on(event,fn){events[event]=fn},
+      send(body){if(line.open)push(['send',id,body])},
+      close(){if(channels.delete(id)&&host)push(['drop',id])}
+     };
+     channels.set(id,events);bind(line);events.open()
+    }
+    socket.onmessage=event=>{
+     if(duel!==r)return;
+     r.lastResponse=performance.now();
+     let data;try{data=JSON.parse(event.data)}catch{return fail('房间响应异常，请重试。')}
+     if(!Array.isArray(data))return;
+     const [op,id,msg]=data;
+     if(op==='error'){
+      if(id==='occupied'&&mode==='fresh'&&retry<3)return reconnect(true,null,pool,retry+1);
+      return fail(id==='occupied'?'生成房号失败，请重试。':String(id).slice(0,70))
+     }
+     if(op==='welcome'&&!r.welcomed){
+      if(msg!==protocol)return fail('房间版本不同，请刷新游戏。');
+      r.welcomed=true;host=r.host=id==='0';r.since=performance.now();
+      if(host){r.phase='lobby';if(!quick)save('room',code);lobby()}
+      else{linkStatus('已找到房间，正在确认席位…');seatLine('0')}
+      return
+     }
+     if(!r.welcomed)return;
+     if(op==='joined'&&host)seatLine(id);
+     else if(op==='msg')channels.get(id)?.data(msg);
+     else if(op==='left'&&host){const slot=channels.get(id);channels.delete(id);slot?.close()}
+    };
+    socket.onclose=()=>{if(r===duel)fail(r.welcomed?'房间连接已断开，请重新加入。':'未连上房间服务，请检查网络，或让双方都切到直连。')};
+    socket.onerror=()=>{if(r===duel)fail('房间网络不可用，请重试或让双方都切到直连。')};
+    return
+   }
+   await peerLibrary();if(duel!==r)return;
   const settings=r.settings={
    secure:true,debug:0,config:{sdpSemantics:'unified-plan',iceServers:[
     {urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302']},
-    ...(window.peerjs.util.defaultConfig.iceServers).filter(s=>String(s.urls).includes('turn:'))
+    {urls:'stun:stun.cloudflare.com:3478'}
    ]}
   };
   const peer=r.peer=new Peer(prefix+(host?code:'g'+random().toString(36)+random().toString(36)),settings);
@@ -5627,12 +5683,14 @@ async function connectDuel(host,code,mode='fresh',pool=0,retry=0){
      if(mode!=='fresh')return reconnect(false,code,pool,retry);
      if(retry<2)return reconnect(true,null,pool,retry+1)
     }
+    if(!host&&r.server?.line.open)return;
     if(!host&&e.type==='peer-unavailable'){
      if(via)return retryRoom();
      if(!quick&&retry===0)return reconnect(true,code,pool,1);
      if(retry<2)return retryRoom();
      return fail('房间已离线，请重新进入。')
     }
+    if(!host&&r.pending.size>1&&e.type==='webrtc')return;
     if(!host&&r.line)return retryRoom();
     return fail('未能连接房间，请检查网络后再试。')
    }
@@ -5645,26 +5703,35 @@ async function connectDuel(host,code,mode='fresh',pool=0,retry=0){
    try{peer.reconnect()}catch{}
   });
   function bind(line,parent=null){
-   const p={line,parent,last:performance.now()};if(!host)r.server=p;
-   if(host&&r.phase==='lobby'&&r.slots.length<3)linkStatus('有车手正在加入，正在建立连接…');
-   if(!host)r.since=performance.now();
-   if(!host)r.line=line;
-   const expiry=setTimeout(()=>{if(!p.joined)p.leave()},19000);
+   const p={line,parent,last:performance.now()};r.pending.add(p);
+   if(host&&r.phase==='lobby'&&r.slots.length<3)linkStatus('收到入房请求，正在确认连接…');
+   if(!host&&!r.line){r.since=performance.now();r.line=line}
+   const expiry=setTimeout(()=>{if(!p.joined)p.leave()},18000);
+   p.cancel=()=>{clearTimeout(expiry);clearTimeout(p.reverseTimer);r.pending.delete(p)};
    p.leave=()=>{
-    if(p.gone)return;p.gone=true;clearTimeout(expiry);p.child?.leave();line.close();
+    if(p.gone)return;p.gone=true;p.cancel();p.child?.leave();line.close();
     if(r!==duel)return;
-    if(!host&&r.phase==='link')return retryRoom();
-    if(host&&!p.joined&&!p.rejected&&r.phase==='lobby'&&r.slots.length<3)
-     linkStatus('一位车手未能连入，房间仍在等待。');
+    if(!host&&r.server!==p&&(r.server||r.pending.size))return;
+    if(!host&&r.phase==='link')return r.socket?fail('房间未确认席位，请重新加入。'):retryRoom();
+    if(host&&!p.joined&&!p.rejected&&r.phase==='lobby'&&r.slots.length<3&&!r.pending.size&&!r.links.some(q=>q.line.peer===line.peer))
+     linkStatus('入房请求未完成，正在等对方重试。');
     if(!host)return fail('房主已退出或网络断开。');
     const i=r.links.indexOf(p);if(i<0)return;
     r.links.splice(i,1);r.slots.splice(i+1,1);
     if(r.phase!=='lobby')returnRoom(r,false);
     announceDrivers(r)
    };
-   line.on('open',()=>{if(r!==duel)return p.leave();p.last=performance.now();if(!host)sendDuel(['join',protocol])});
+   line.on('open',()=>{
+    if(r!==duel||p.gone)return p.leave();p.last=performance.now();
+    if(host)return;
+    // Only the first open path may request a seat, even if both offers succeed.
+    if(r.server&&r.server!==p)return p.leave();
+    r.server=p;r.line=line;r.since=p.last;
+    for(const q of [...r.pending])if(q!==p)q.leave();
+    sendDuel(['join',protocol])
+   });
    line.on('data',m=>{
-    if(r!==duel||p.gone||!Array.isArray(m))return;p.last=performance.now();
+    if(r!==duel||p.gone||(!host&&r.server!==p)||!Array.isArray(m))return;p.last=performance.now();
     if(m[0]==='bye')return p.leave();
     if(host&&p.joined&&m[0]==='join'){
      if(r.phase==='lobby')announceDrivers(r);
@@ -5672,23 +5739,44 @@ async function connectDuel(host,code,mode='fresh',pool=0,retry=0){
     }
     if(host&&!p.joined){
      if(m[0]!=='join'||p.rejected)return;
+     if(line.peer&&r.links.some(q=>q.line.peer===line.peer)){p.rejected=true;return p.leave()}
      const err=m[1]!==protocol?'版本不同，请刷新游戏。':r.phase!=='lobby'?'比赛已开始，请等待下一局。':r.slots.length>=3?'房间已满，最多 3 人。':'';
      if(err){p.rejected=true;sendDuel(['reject',err],line);setTimeout(p.leave,800);return}
-     p.joined=true;clearTimeout(expiry);r.links.push(p);r.slots.push(emptySeat());linkStatus('');announceDrivers(r);return
+     p.joined=true;p.cancel();r.links.push(p);
+     if(line.peer)for(const q of [...r.pending])if(q.line.peer===line.peer){q.rejected=true;q.leave()}
+     r.slots.push(emptySeat());linkStatus('');announceDrivers(r);return
     }
     try{if(relayMessage(r,p,m,bind))return;
-     duelMessage(r,m,p);if(!host&&r.phase!=='link'){p.joined=true;clearTimeout(expiry)}}catch{p.leave()}
+     duelMessage(r,m,p);if(!host&&r.phase!=='link'){p.joined=true;p.cancel()}}catch{p.leave()}
    });
    line.on('close',p.leave);line.on('error',p.leave);
    return p
   }
-  peer.on('connection',line=>{if(host)bind(line);else line.close()});
+  peer.on('connection',line=>{
+   if(duel!==r)return line.close();
+   if(!host){
+    if(!via&&r.phase==='link'&&!r.server&&line.peer===prefix+code&&r.line?.connectionId&&
+       line.metadata?.replyTo===r.line.connectionId&&r.pending.size===1){
+     linkStatus('已找到房主，正在双向连接…');bind(line)
+    }else line.close();
+    return
+   }
+   const p=bind(line);
+   if(line.metadata?.backlink!==protocol||!line.peer.startsWith(prefix+'g')||!line.connectionId)return;
+   // A second offer from the opposite end can recover a lost candidate exchange.
+   p.reverseTimer=setTimeout(()=>{
+    if(r!==duel||r.phase!=='lobby'||p.joined||p.gone||line.open||!peer.open||
+       r.slots.length>=3||r.links.some(q=>q.line.peer===line.peer))return;
+    linkStatus('正在回连车手，确认成功后显示席位…');
+    try{const other=peer.connect(line.peer,{serialization:'json',reliable:true,metadata:{replyTo:line.connectionId}});if(other)bind(other)}catch{}
+   },1700)
+  });
   peer.on('open',()=>{
    if(duel!==r)return;
    if(r.phase==='lobby'){linkStatus('');return}
    if(r.phase!=='link'||r.line)return;
    if(host){r.phase='lobby';if(!quick)save('room',code);lobby()}
-   else bind(peer.connect(via?r.helperID:prefix+code,{serialization:'json',reliable:true}))
+   else bind(peer.connect(via?r.helperID:prefix+code,{serialization:'json',reliable:true,metadata:via?{}:{backlink:protocol}}))
   })
  }catch{fail('暂时无法开启联机，请检查网络和浏览器。')}
 }
@@ -6024,12 +6112,13 @@ function syncDuel(){
   return
  }
  if(r.lastScene===scene&&(now<r.next||scene==='end'||scene==='pause'))return;
+ if(r.socket&&scene==='race'&&r.socket.bufferedAmount>16384)return;
  r.next=now+33;r.lastScene=scene;
  const gaps=course===4?riftRoutes:course===2?splits:course===1?skyPaths:jumpsForTrack();
  const vehicles=cars.map(a=>[packDuel(a,carFields),gaps.indexOf(a.low),gaps.indexOf(a.flight),!!a.block]);
  const powers=effects.map(o=>[powerNames.indexOf(o.type),cars.indexOf(o.owner),cars.indexOf(o.target),gaps.indexOf(o.low),packDuel(o,powerFields)]);
  r.links.forEach(({line},i)=>{
-  if(scene==='race'&&line.dataChannel?.bufferedAmount>8192)return;
+  if(!r.socket&&scene==='race'&&line.dataChannel?.bufferedAmount>8192)return;
   const d=r.drivers[i+1];
   const road=items.map(o=>[o.got,Math.round(o.x*1000)/1000,o.cleared||0,(o.type==='meteor'?o.lockTime:o.guestTripped?.[i+1])||0]);
   sendDuel(['state',scene,count,elapsed,d.fuel,d.draft,vehicles,road,powers,r.strikes],line)
