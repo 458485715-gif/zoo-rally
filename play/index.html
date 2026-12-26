@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta name="rally-build" content="7442facd53a852"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
+<html lang="zh-CN"><head><meta name="rally-build" content="7454036ed1c06f"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
 <style>
 *{box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}html,body,main{margin:0;width:100%;height:100%;overscroll-behavior:none;overflow:hidden;background:#72def9}main{position:fixed;inset:0;width:100%;height:100dvh;max-height:var(--visible-h,100%);max-width:var(--visible-w,100%)}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}button{position:absolute;border:0;background:transparent;border-radius:18px;cursor:pointer;padding:0;outline:none}button:focus-visible{outline:4px dashed white;outline-offset:3px}#safe{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
 #boot{position:fixed;inset:0;z-index:10;background:radial-gradient(ellipse at 50% 30%,#22b8ce 0%,#06638a 47%,#042542 100%);display:grid;place-content:center;justify-items:center;font:650 15px system-ui,sans-serif;color:#f8ffff}
@@ -4768,7 +4768,7 @@ const animals=[
  ['猴子','皮皮','#ff487f','#94194b','#ff8ba1','#ffd2ae',"香蕉皮","连扔三次香蕉皮，越冲越快，变道可封路。",10,"#ffdc47"],
  ['刺猬','刺刺','#cfe942','#748f0b','#ebff95','#ddf4a3','刺球冲锋','旋转冲刺2.6秒，碰墙反弹，连撞变色，每车限撞一次。',8,'#ffe47b'],
  ['羊驼','咘咘','#70edfa','#177b98','#cffaff','#f8e9bf','水泡弹','追击前方130米内地面或空中车手，悬停1.5秒。',10,'#81efff'],
- ['猛牛','轰轰','#fc7035','#9a3222','#ffbf5e','#ffe6c7','甩铁链','冲锋甩链两圈，击退近车、反弹松果、击破水泡。',11,'#ffab55']
+ ['猛牛','轰轰','#fc7035','#9a3222','#ffbf5e','#ffe6c7','甩铁链','甩链两圈，扫开路障、击退近车、反弹松果、击破水泡。',11,'#ffab55']
 ];
 let storeGet=(k,d)=>{try{return localStorage.getItem('zoo-'+k)??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem('zoo-'+k,v)}catch{}};
 pick=clamp(+storeGet('driver',0)||0,0,animals.length-1);sound=storeGet('sound','1')==='1';
@@ -4796,6 +4796,15 @@ if(lookLi&&studioDriver){pick=Number(studioDriver[1]??1);course=0;lengthM=tracks
 function selectCourse(i){course=i;lengthM=tracks[i].len;save('course',i);chime(3+i*3);redrawUI=true}
 const bestKey=()=>(course===1?'bestRoute18_':'bestRoute19_')+course+'_'+lengthM;
 const cruise=25.7*1.5, nitroGain=15*2, nitroSeconds=2.36*1.5, wheelGain=nitroGain*1.5;
+const nitroLimit=4.3*1.5,refuel=(fuel,dt)=>min(1,fuel+dt*.1);
+// Difficulty changes decision timing and line choice, never engine output.
+const rivalPlans=[
+ {reaction:.55,first:5.2,spacing:1.32,hesitate:2.6,read:.27},
+ {reaction:.35,first:4.3,spacing:.96,hesitate:1.8,read:.41},
+ {reaction:.21,first:3.7,spacing:.88,hesitate:1.65,read:.55},
+ {reaction:.18,first:1.05,spacing:.31,hesitate:.25,read:.87},
+ {reaction:.16,first:.43,spacing:.18,hesitate:.12,read:.96}
+];
 let layoutDirty=true;
 let displayMode=clamp(Number(storeGet('layout',0))||0,0,2),turnScreen=0;
 const layoutNames=['自动','横屏','竖屏'];
@@ -6073,14 +6082,14 @@ function duelResult(){
 
 
 
-function ignite(a){a.nitros++;a.boost=min(4.3*1.5,a.boost+nitroSeconds);a.v=max(a.v,48)}
+function ignite(a){a.nitros++;a.boost=min(nitroLimit,a.boost+nitroSeconds);a.v=max(a.v,48)}
 function otherDrivers(dt){
  for(let i=1;i<cars.length;i++){
   const r=duel.drivers[i],a=cars[i];if(performance.now()-r.lastInput>850)r.input=0;
   const dir=disabled(a)?0:r.input;
   if(r.wheel*dir<0)r.wheel=0;
   r.wheel=mix(r.wheel,dir,min(1,dt*(dir?32:44)));
-  r.fuel=min(1,r.fuel+dt*.1);
+  r.fuel=refuel(r.fuel,dt);
   const slip=cars.some(b=>sameDeck(a,b)&&!b.orb&&b.d>a.d+3&&b.d<a.d+22&&abs(b.x-a.x)<.22);
   r.draft=clamp(r.draft+dt*(slip?1.3:-2),0,1)
  }
@@ -6164,6 +6173,7 @@ function applyDuelFrame(r,m){
    if(a.peels>1&&a.peels>peel)peelCue(a.peels)
   }
   if(a.uses>uses){raceCue(a);if(a===me)say(skillPhase(a)||animals[pick][6]+'！')}
+  if(a===me&&a.id===9&&effects.some(o=>o.type==='burst'&&o.time===3&&o.owner===a))clearCue(a);
   if(!strikes&&a.hits>hits){
    // A previous host only sends the seat mask. Never guess the victim.
    for(const b of cars)if(a.hitMask&(1<<b.slot)){
@@ -6250,9 +6260,16 @@ function start(){
  const rivals=animals.map((_,id)=>id).filter(id=>id!==pick);
  for(let i=rivals.length-1;i>0;i--){const j=floor(Math.random()*(i+1));[rivals[i],rivals[j]]=[rivals[j],rivals[i]]}
  const grid=duel?duel.slots.map(s=>s.id):[pick,...rivals.slice(0,5)];
- for(let i=0;i<grid.length;i++)cars.push({id:grid[i],slot:duel?i:grid[i],d:duel?0:[0,8,10,12,-2,-3][i],x:duel?(grid.length===3?(i-1)*.62:i?.38:-.38):[0,-.64,0,.64,-.67,.67][i],v:0,vx:0,bump:0,air:0,duration:1,peak:0,flight:null,boost:0,jumps:0,cuts:0,paint:0,pole:0,poleRun:0,target:[0,-.64,0,.64,-.67,.67][i],next:2.6,base:cruise-.32+[0,.41,.53,.68,.82][course]+rand()*1.35,finish:0,cd:0,nitros:0,slam:false,zap:0,flip:0,knock:0,flat:0,rebound:0,block:null,cool:0,nitroAt:4.1+i*.94,passUntil:0,passLane:0,think:3+i*1.18,uses:0,hits:0,ice:0,spin:0,immune:0,roll:0,ball:0,ricochet:0,jet:0,splash:0,washed:0,land:0,stun:0,rings:0,streak:0,bestRun:0,shock:0,cheer:0,cheered:-1,chain:0,struck:0,shove:0,kickD:0,kickX:0,orb:0,blow:0,perfect:0,low:null,drops:0,recovery:0,stunt:0,skims:0,tricks:0,gates:0,gum:0,shield:0,turbo:0});
+ for(let i=0;i<grid.length;i++)cars.push({id:grid[i],slot:duel?i:grid[i],d:duel?0:[0,8,10,12,-2,-3][i],x:duel?(grid.length===3?(i-1)*.62:i?.38:-.38):[0,-.64,0,.64,-.67,.67][i],v:0,vx:0,bump:0,air:0,duration:1,peak:0,flight:null,boost:0,jumps:0,cuts:0,paint:0,pole:0,poleRun:0,target:[0,-.64,0,.64,-.67,.67][i],next:2.6,finish:0,cd:0,nitros:0,slam:false,zap:0,flip:0,knock:0,flat:0,rebound:0,block:null,cool:0,uses:0,hits:0,ice:0,spin:0,immune:0,roll:0,ball:0,ricochet:0,jet:0,splash:0,washed:0,land:0,stun:0,rings:0,streak:0,bestRun:0,shock:0,cheer:0,cheered:-1,chain:0,struck:0,shove:0,kickD:0,kickX:0,orb:0,blow:0,perfect:0,low:null,drops:0,recovery:0,stunt:0,skims:0,tricks:0,gates:0,gum:0,shield:0,turbo:0});
  effects=[];
  hornTime=-10;me=cars[0];
+ if(!duel){
+  const plan=rivalPlans[course];
+  for(let i=1;i<cars.length;i++){
+   const wait=plan.first+plan.spacing*i;
+   Object.assign(cars[i],{fuel:1,nitroAt:wait,think:wait*1.26,passUntil:0,passLane:0,style:rand()})
+  }
+ }
  if(course){
   for(const g of jumpsForTrack())items.push({z:g.z,x:0,type:'launch',got:0,g});
  }else{
@@ -6672,7 +6689,8 @@ function moveJaws(){
 }
 function chargeRift(a,gain){
  if(a===me)bottle=min(1,bottle+gain);
- else if(duel)duel.drivers[a.slot].fuel=min(1,duel.drivers[a.slot].fuel+gain)
+ else if(duel)duel.drivers[a.slot].fuel=min(1,duel.drivers[a.slot].fuel+gain);
+ else a.fuel=min(1,a.fuel+gain)
 }
 function moveStations(){
  for(const o of items){
@@ -6889,8 +6907,8 @@ function takeArch(a,o){
   if(a===me)say(o.g.z===1510?'金环命中 · 软糖成型！':a.gum===3?'彩环命中 · 软糖上色！':'彩环命中 · 氮气补充',.94)
  }
  const gain=a.stunt?.36:.18;
- if(a===me){bottle=min(1,bottle+gain);spray(9);chime(7)}
- else if(duel)duel.drivers[a.slot].fuel=min(1,duel.drivers[a.slot].fuel+gain)
+ chargeRift(a,gain);
+ if(a===me){spray(9);chime(7)}
 }
 function meteorPass(a,o,x=a.x){
  const gap=abs(x-o.x),local=a===me;
@@ -6945,7 +6963,7 @@ function fireTip(){
   if(g.spring)return abs(me.x-g.lane)<.29?'软糖垫已对准 · 连弹！':g.lane>me.x?'右移踩软糖  ▶':'◀  左移踩软糖';
   return (g.arch!=null&&me.streak?'穿门！':me.stunt?'空翻！':'飞跃！')+(abs(me.x-g.lane)<.29?'已对准绿区':g.lane>0?'向右落在绿区':'向左落在绿区')
  }
- const o=items.find(o=>o.type!=='skyGate'&&o.type!=='skyCut'&&o.z>me.d&&o.z<me.d+(o.type==='meteor'?o.lead+14:max(96,me.v*1.78)));
+ const o=items.find(o=>!o.cleared&&o.type!=='skyGate'&&o.type!=='skyCut'&&o.z>me.d&&o.z<me.d+(o.type==='meteor'?o.lead+14:max(96,me.v*1.78)));
  if(o?.type==='jaw'){
   const lock=o.got&lockedRock;
   return (!lock?'糖门移动中 · 看青灯':abs(me.x-o.x)<=jawWidth(o)?'已对准 · 穿闸加速':me.x<o.x?'紧跟青灯  ▶':'◀  紧跟青灯')+'  '+Math.ceil(o.z-me.d)+'m'
@@ -6975,6 +6993,10 @@ const hitType=['water','acorn','quake','ice','bolt',null,'banana','ram','waterba
 const hitBoost={water:2.4,acorn:1.1,quake:2.5,ice:.9,bolt:1.9,banana:1.2,ram:.9,waterball:1.8,chain:2.7};
 const flipTime=1.22,iceTime=1.2,iceRadius=12,zapTime=1.35,ballTime=2.6,quakeRadius=14,blastRadius=5.5;
 const lockRange={1:150,4:100,8:130};
+// Budget for a full-range lock, even when the target is on nitro and
+// the shooter is stationary throughout the wind-up. No extra lock range.
+const bubbleSpeed=116,bubbleWindup=.28;
+const bubbleLife=(lockRange[8]+(cruise+nitroGain)*bubbleWindup)/(bubbleSpeed-cruise-nitroGain)+.15;
 // Keep the lock marker, homing, and damage on the same rules, even in mid-jump.
 const reachesAir=type=>type==='acorn'||type==='bolt'||type==='waterball';
 const reachable=(b,type)=>b&&!b.finish&&!b.transfer&&!b.fall&&!disabled(b)&&(!b.air||reachesAir(type));
@@ -6998,6 +7020,52 @@ const flipAngle=a=>-TAU*(1-a.flip/flipTime);
 const chainExtend=.16,chainLap=.91,chainTime=2*(chainLap+chainExtend),chainReach=11;
 const chainAngle=t=>TAU*clamp((chainTime-t-chainExtend)/chainLap,0,2);
 const chainSize=t=>chainReach*ease(min(t,chainTime-t)/chainExtend);
+// Only loose props and retractable road hazards. A suspended pudding,
+// the factory presses, overhead cargo and the track itself stay in place.
+function obstacleRadius(o){
+ switch(o.type){
+  case 'hay':return 2;
+  case 'wall':return wallHalf;
+  case 'roller':return rollerHalf;
+  case 'drone':return 1.56;
+  case 'meteor':return !o.syrup&&(o.got&lockedRock)&&elapsed-o.lockTime>=o.lead/105?2.12:0;
+  default:return 0
+ }
+}
+function clearCue(a){
+ if(a!==me||elapsed-(a.lastClear??-1)<.45)return;
+ a.lastClear=elapsed;chime(9);say('铁链扫清路障！',.83)
+}
+function clearProp(o,side){
+ o.cleared=max(.0001,elapsed);o.initial=o.x;
+ o.sideways=o.type==='roller'?0:side
+}
+function chainClear(a,radius,s,c){
+ if(a.air||lift(a)>1.8)return;
+ const width=laneWidthAt(a);
+ function contact(o,r){
+  const dx=(o.x-a.x)*width,dz=o.z-a.d;
+  const along=dx*s+dz*c;
+  if(along<0||along>radius+r||abs(dx*c-dz*s)>r+.38)return false;
+  // The chain segment ends at the weight, not at the end of a rectangular box.
+  return along<=radius||(along-radius)**2+(dx*c-dz*s)**2<=(r+.38)**2
+ }
+ function cleared(o){
+  effects.push({type:'burst',time:3,owner:a,low:a.low,x:o.x,z:o.z,age:0,life:.32});
+  celebrate(a);clearCue(a)
+ }
+ if(!a.low)for(const o of items){
+  if(o.cleared||abs(o.z-a.d)>radius+2.5)continue;
+  const r=obstacleRadius(o);
+  if(!r||!contact(o,r))continue;
+  clearProp(o,Math.sign(o.x-a.x)||Math.sign(c)||1);
+  cleared(o)
+ }
+ for(const o of effects){
+  if(o.life<=0||o.type!=='banana'&&o.type!=='frostTrail'||!sameDeck(a,o))continue;
+  if(contact(o,o.type==='banana'?.88:1.5)){o.life=0;cleared(o)}
+ }
+}
 function sweepChain(a,dt){
  const before=a.chain;
  a.chain=max(0,before-dt);
@@ -7005,6 +7073,7 @@ function sweepChain(a,dt){
  const angle=chainAngle(a.chain),radius=chainSize(a.chain);
  const s=sin(angle),c=cos(angle);
  if(radius<1.2)return;
+ chainClear(a,radius,s,c);
  for(const b of cars){
   if((a.struck&(1<<b.id))||a===b||b.finish||!sameDeck(a,b)||abs(lift(a)-lift(b))>1.8||!reachable(b,'chain'))continue;
   const width=laneWidthAt(a);
@@ -7096,8 +7165,8 @@ function usePower(a){
   a.chain=chainTime;a.struck=0
  }
  else if(id===8){
-  a.blow=.28;
-  effects.push({owner:a,target:targets[0],low:a.low,type:'waterball',x:a.x,z:a.d+1.32,life:2.45,age:0,speed:116})
+  a.blow=bubbleWindup;
+  effects.push({owner:a,target:targets[0],low:a.low,type:'waterball',x:a.x,z:a.d+1.32,life:bubbleLife,age:0,speed:bubbleSpeed})
  }
  else if(id===7){
   a.ball=ballTime;a.ricochet=0;a.struck=a.ramCount=0;a.v=max(a.v,cruise+9)
@@ -7297,7 +7366,7 @@ function waterSweep(a){
  const within=(z,x,r)=>z>a.d&&z-a.d<range+r&&abs(x-a.x)*6.55<jetWidth(z-a.d)+r;
  for(const b of cars)if(sameDeck(a,b)&&within(b.d,b.x,1.13))impact(b,a,'water');
  for(const o of items)if(!a.low&&o.type==='hay'&&!o.cleared&&within(o.z,o.x,1.92)){
-  celebrate(a);o.cleared=elapsed;o.sideways=(o.x>=0?1:-1);o.initial=o.x;
+  celebrate(a);clearProp(o,o.x>=0?1:-1);
   if(a===me){say('水炮冲走草球！',1.22);chime(10)}
  }
  for(const o of effects)if(sameDeck(a,o)&&o.type==='banana'&&within(o.z,o.x,.8)){
@@ -7311,6 +7380,50 @@ function guideShot(o,b,dt){
  const lead=abs(b.d-o.z)-2.4;
  const step=lead<=0?1:min(1,abs(o.speed)*dt/lead);
  o.y0=mix(o.y0||0,lift(b),step)
+}
+function rivalSkillReady(a){
+ if(disabled(a)||a.air&&a.id!==2&&a.id!==4)return false;
+ const expert=course>=3;
+ if(lockRange[a.id]){
+  const first=lockTargets(a)[0];
+  if(!first)return false;
+  // Don't throw a nut or bubble straight into a spinning chain.
+  if(expert&&a.id!==4&&first.chain>.1)return false;
+  return true
+ }
+ if(a.id===5)return !expert||!a.bump&&(!a.boost||abs(a.x)<.78);
+ if(a.id===9&&!a.low&&items.some(o=>!o.cleared&&o.z>a.d+3&&o.z<a.d+chainReach+a.v*chainExtend&&
+    obstacleRadius(o)>0&&abs(o.x-a.x)*6.55<obstacleRadius(o)+.3))return true;
+ if(expert&&a.id===9&&effects.some(o=>o.target===a&&o.life>0&&
+    (o.type==='waterball'||o.type==='acorn')&&sameDeck(a,o)&&abs(o.z-a.d)<42))return true;
+ if(a.id===2&&course>=2&&!a.air&&items.some(o=>!o.cleared&&o.z>a.d+8&&o.z<a.d+31&&
+    (o.type==='hay'||o.type==='roller'||o.type==='wall')&&abs(o.x-a.x)<.51))return true;
+ for(const b of cars){
+  if(!targetable(a,b))continue;
+  const gap=b.d-a.d,dx=abs(b.x-a.x);
+  switch(a.id){
+   case 0:
+    if(gap>0&&gap<jetLength&&dx*6.55<jetWidth(gap)+(course>=2?1.13:0))return true;
+    break;
+   case 2:
+    if(abs(gap)<quakeRadius||gap>0&&gap<63)return true;
+    break;
+   case 3:
+    if(inFrost(a,b)||gap>0&&gap<48||gap<0&&gap>-34&&dx<.32)return true;
+    break;
+   case 6:
+    if(gap<-3&&gap>-46&&dx<(expert?.52:.32))return true;
+    break;
+   case 7:
+    if(gap>0&&gap<64&&(!expert||a.v+wheelGain>b.v||gap<20))return true;
+    break;
+   case 9:
+    if(combatGap(a,b)<=chainReach||expert&&gap>0&&gap<28&&b.v<=a.v+4)return true;
+    break
+  }
+ }
+ // Banana kicks also accelerate the car. Keep the last burst for open road.
+ return a.id===6&&course>=2&&!a.boost&&!a.bump
 }
 function powerStep(dt){
  for(const a of cars){
@@ -7343,17 +7456,15 @@ function powerStep(dt){
   if(a.flat>0){a.flat=max(0,a.flat-dt);if(a.flat<1e-7){a.flat=0;a.rebound=.31}}
   for(const key of ['shield','turbo','stun','shock','blow','ball','ricochet','splash','rebound','cool','zap','knock','roll','ice','spin','immune','jet','land'])a[key]=max(0,a[key]-dt);
   a.push=max(0,(a.push||0)-dt);
-  if(!duel&&a!==me&&elapsed>=a.think&&a.cool<=0){
-   const behind=a.id===6;
-   const near=cars.some(b=>sameDeck(a,b)&&a!==b&&!b.finish&&abs(a.x-b.x)<(a.id===0?.68:.31)&&
-    (behind?b.d<a.d-5&&b.d>a.d-46:b.d>a.d&&b.d<a.d+(a.id===0?43:54)));
-   const danger=cars.some(b=>sameDeck(a,b)&&b!==a&&!b.finish&&abs(b.d-a.d-(a.id===2?2:0))<(a.id===2?14:79));
-   const packed=cars.some(b=>b!==a&&sameDeck(a,b)&&!b.finish&&!disabled(b)&&!guarded(b)&&!b.air&&Math.hypot((b.x-a.x)*6.55,b.d-a.d)<(course>=2?10:8.6));
-   const shot=course>=2&&cars.some(b=>sameDeck(a,b)&&a!==b&&!b.finish&&!b.air&&!disabled(b)&&!guarded(b)&&abs(b.x-a.x)<(a.id===0?1.1:.47)&&(behind?b.d<a.d-4&&b.d>a.d-31:b.d>a.d+3&&b.d<a.d+(a.id===0?46:66)));
-   const chargeLine=cars.some(b=>b!==a&&!b.finish&&sameDeck(a,b)&&b.d>a.d&&b.d-a.d<64);
-   const ready=(a.id===3||a.id===9)?packed||chargeLine:lockRange[a.id]?lockTargets(a).length:a.id===7?cars.some(b=>sameDeck(a,b)&&b!==a&&!b.finish&&b.d>a.d&&b.d-a.d<64):a.id===2?danger||chargeLine:a.id===5||a.id===6&&chargeLine||(course>=2?shot:near);
-   if(ready&&usePower(a))a.think=elapsed+a.cool+max(0,2-course)+rand()*max(.86,4-course*1.5);
-   else a.think=elapsed+[.55,.35,.21,.18,.16][course]
+  if(!duel&&a!==me){
+   const plan=rivalPlans[course];
+   const fuel=refuel(a.fuel,dt);
+   if(a.fuel<.999&&fuel>=.999)a.nitroAt=max(a.nitroAt,elapsed+plan.hesitate);
+   a.fuel=fuel;
+   if(elapsed>=a.think&&a.cool<=0){
+    const cast=rivalSkillReady(a)&&usePower(a);
+    a.think=elapsed+(cast?a.cool+plan.hesitate*(1+rand()):plan.reaction)
+   }
   }
   if(a.jet>0&&!disabled(a)&&!a.air)waterSweep(a)
  }
@@ -7392,7 +7503,7 @@ function powerStep(dt){
    if(a.blow>0){o.x=a.x;o.z=a.d+1.32;o.low=a.low;continue}
    // Match the target's forward motion while crossing lanes at close range.
    const b=o.target;
-   if(!tracked(o,b)||b.d-o.z>lockRange[8]+10){o.life=0;continue}
+   if(!tracked(o,b)){o.life=0;continue}
    const sideStep=dt*3.3;
    o.age+=dt;o.life-=dt;
    guideShot(o,b,dt);
@@ -7466,7 +7577,7 @@ function direction(){
  return +(keys.ArrowRight||keys.KeyD||false)- +(keys.ArrowLeft||keys.KeyA||false)
 }
 function driveStep(dt){
- bottle=min(1,bottle+dt*.1);
+ bottle=refuel(bottle,dt);
  const input=disabled(me)?0:direction();
  if(input*wheelVal<0)wheelVal=0;
  wheelVal=mix(wheelVal,input,min(1,dt*(input?32:44)));
@@ -7652,53 +7763,97 @@ function race(){
  hud()
 }
 // Pick a passing lane before a burst, then commit to it until the cars are clear.
+// Only a PVE rival can choose to spend its own bottle. Steering has no
+// authority to award boost, even when following another car into a turn.
+function rivalNitro(a,turn){
+ if(elapsed<a.nitroAt||a.fuel<.999)return;
+ const plan=rivalPlans[course];
+ a.nitroAt=elapsed+plan.reaction;
+ if(disabled(a)||inRecovery(a)||a.bump||a.shock||a.zap||a.v<18||a.roll||a.turbo||a.ball)return;
+ if(a.boost>nitroLimit-nitroSeconds||skillGain(a)>0)return;
+ const z=a.d,sprint=lengthM-z<164;
+ if(!sprint){
+  if(course<3&&(a.air||a.boost>0))return;
+  if(course<2&&(abs(turn)>.54||abs(heading(z+30)-heading(z))>.32))return;
+  if(course===2&&(abs(bendDemand(z+8))>.35||abs(turn)>.32||splitAt(z)||abs(heading(z+38)-heading(z))>.36))return;
+  if(course===3&&a.boost>2)return;
+  if(abs(a.x)>.82&&a.vx*a.x>0)return
+ }
+ a.fuel=0;ignite(a);
+ const ahead=cars.find(b=>sameDeck(a,b)&&b!==a&&!b.finish&&b.d>z&&b.d<z+24&&abs(b.x-a.x)<.55);
+ if(ahead){
+  const side=a.x<ahead.x?-1:1,lane=ahead.x+side*.53;
+  a.passLane=abs(lane)<.8?lane:ahead.x-side*.53;
+  a.passUntil=elapsed+1.35
+ }
+}
+// A choice belongs to a landmark, not to a frame. Never re-roll the lane
+// mid-approach, or reward a faster device with more chances to make a turn.
+const readsLine=(a,mark)=>mod((a.style??a.slot*.1)+mark*.618034,1)<rivalPlans[course].read;
 function rivalLine(a,turn){
  if(course===2&&a.d>sunsetTurn.start-12&&a.d<sunsetTurn.end){
-  const line=((a.slot*7)%10-4.5)*.117+.145*bendDemand(a.d+11);
-  return clamp((line-a.x)*3.4+turn*.18,-1,1)
+  const lead=clamp(a.v*.23,7,16),bend=bendDemand(a.d+lead);
+  const strip=goldLines.find(r=>a.d>r.from-29&&a.d<r.to&&!(a.paint&r.bit));
+  if(strip&&readsLine(a,strip.from)&&abs(a.x)<.67){
+   if(a.d<strip.from-12)return clamp((-strip.side*.37-a.x)*3.6,-1,1);
+   return strip.side
+  }
+  const line=((a.slot*7)%10-4.5)*.064;
+  return clamp(bend*.88+(line-a.x)*.82+turn*.16,-1,1)
  }
  if(course===1){
   const target=items.find(o=>o.z>a.d&&o.z-a.d<58&&(o.slalom||o.type==='cloudKick'&&(!a.air||a.flight?.down)));
-  if(target&&(a.slot+floor(target.z))%4!==1)return clamp((target.x-a.x)*4,-1,1);
+  if(target&&readsLine(a,target.z))return clamp((target.x-a.x)*4,-1,1);
   if(a.flight?.follow){
    const g=a.flight;
-   // Some drivers take the low lane, others aim straight for the spring.
-   return clamp(((a.slot+g.index+g.leg)%4===0?-g.lane-a.x:g.lane-a.x)*3.5,-1,1)
+   const aim=readsLine(a,g.end)?g.lane:g.follow.kicker.launchLane;
+   return clamp((aim-a.x)*3.5,-1,1)
+  }
+  const ring=items.find(o=>o.type==='windRing'&&o.swing&&o.z>a.d&&o.z-a.d<o.lead);
+  if(ring&&readsLine(a,ring.z)){
+   const aim=ring.dual&&a.fuel>=.7?-ring.x:ring.x;
+   return clamp((aim-a.x)*3.8-(a.flight?.wind||0)*.46,-1,1)
   }
  }
- const moving=items.find(o=>o.swing&&o.z>a.d&&o.z-a.d<o.lead&&
-   o.type==='windRing');
- if(moving&&(a.slot+floor(moving.z))%3!==0)return clamp(((moving.dual&&a.slot%2?-moving.x:moving.x)-a.x)*3.8,-1,1);
  const z=a.d;
  if(!course){
   const surf=tideBends.find(g=>z>g.z-67&&z<g.z+3);
-  if(surf){
+  if(surf&&readsLine(a,surf.z)){
    const t=tideAt(surf,elapsed+max(0,surf.z-z)/max(14,a.v));
    return clamp(((t.wet?-.23:.72)-a.x)*3.7,-1,1)
   }
  }
  if(course===4&&!a.flight){
   const machine=botAhead(z);
-   if(machine&&machine.z-z<87&&!a.low){
-    const side=machine.side?-machine.side:abs(a.x)>.15?Math.sign(a.x):a.slot%2?1:-1;
-    return clamp((side*(machine.side?.69:.81)-a.x)*6.1,-1,1)
-   }
-   const cut=items.find(o=>o.type==='skyCut'&&o.z>z&&o.z-z<62);
-  if(cut&&!a.low&&(a.slot+cut.side)%3&&!items.some(o=>o.type==='vent'&&o.z>z&&o.z<cut.z))return clamp((cut.x-a.x)*4,-1,1);
+  if(machine&&machine.z-z<87&&!a.low){
+   const eta=elapsed+(machine.z-z)/max(16,a.v);
+   const danger=botPose(machine,eta-.13).live||botPose(machine,eta+.13).live;
+   const side=machine.side?-machine.side:abs(a.x)>.15?Math.sign(a.x):a.slot%2?1:-1;
+   return clamp(((danger?side*(machine.side?.66:.82):0)-a.x)*6.1,-1,1)
+  }
+  const cut=items.find(o=>o.type==='skyCut'&&o.z>z&&o.z-z<66);
+  if(cut&&!a.low&&readsLine(a,cut.z)&&!items.some(o=>o.type==='vent'&&o.z>z&&o.z<cut.z))return clamp((cut.x-a.x)*4,-1,1);
   const bridge=splitAt(z);
   if(bridge){
    if(a.low){
     const press=bridge===rifts[1]&&pressAt(z);
-    const aim=press?(press[1]?-Math.sign(press[1])*.52:(a.slot%2?-.77:.77)):0;
+    const danger=press&&pressBeat(press[0],elapsed+(press[0]-z)/max(a.v,16)).danger;
+    const aim=danger?(press[1]?-Math.sign(press[1])*.52:(a.slot%2?-.77:.77)):0;
     return clamp((aim-a.x)*4.5,-1,1)
    }
    const pad=bridge.pads.find(([d])=>bridge.end+d>=z);
    return clamp(((pad?pad[1]:0)-a.x)*4.2,-1,1)
   }
   const choice=rifts.find(g=>g.end>z&&g.end-z<67);
-  if(choice)return clamp((choice.lane*((a.slot+floor(choice.end/100))%3?.54:-.58)-a.x)*4,-1,1);
-  const o=items.find(v=>v.type!=='skyGate'&&v.z>=z&&v.z<z+(v.type==='meteor'?v.lead:66));
-  if(o){const sharp=mod(a.id*17+o.z,5)>1,side=o.x>0?-1:o.x<0?1:a.id%2?1:-1;
+  if(choice){
+   // Commit once. A depleted bottle can make the blue refill worthwhile.
+   if(a.forkPlan!==choice){
+    a.forkPlan=choice;a.forkAim=choice.lane*(a.fuel<.34&&a.boost>1.1?-.54:.54)
+   }
+   return clamp((a.forkAim-a.x)*4,-1,1)
+  }
+  const o=items.find(v=>!v.cleared&&v.type!=='skyGate'&&v.type!=='skyCut'&&v.z>=z&&v.z<z+(v.type==='meteor'?v.lead:66));
+  if(o){const sharp=readsLine(a,o.z),side=o.x>0?-1:o.x<0?1:a.id%2?1:-1;
    if(o.type==='jaw')return clamp((o.x-a.x+(sharp?0:.15*side))*4.8,-1,1);
    if(o.type==='meteor'&&o.got&lockedRock){
     const dx=a.x-o.x,safe=abs(dx)>.51?Math.sign(dx):side;
@@ -7709,14 +7864,19 @@ function rivalLine(a,turn){
    return clamp((goal-a.x)*3.9,-1,1)
   }
  }
- const hoop=course===3&&items.find(o=>o.type==='hoop'&&o.z>z&&o.z<z+61&&((floor(o.z/9)+a.id*3)%7)>1);
+ const hoop=course===3&&items.find(o=>o.type==='hoop'&&o.z>z&&o.z<z+69&&(o.relay||readsLine(a,o.z)));
  if(hoop?.relay){
-  const side=hoop.leg&&a.pole?-a.pole:(a.slot%2?1:-1);
+  const roller=items.find(o=>!o.cleared&&o.type==='roller'&&o.z>hoop.z&&o.z<hoop.z+80);
+  const side=hoop.leg&&a.pole?-a.pole:roller?-Math.sign(roller.x):(a.slot%2?1:-1);
   return clamp((side*gateLane-a.x)*3.8,-1,1)
  }
  if(hoop)return clamp((hoop.x-a.x)*3,-1,1);
  const hammer=course===1&&items.find(o=>o.type==='hammer'&&o.z>z-3&&o.z<z+60);
- if(hammer){const hit=hammerPose(hammer,elapsed+(hammer.z-z)/max(a.v,16));return clamp(((hit.x>=0?-.7:.7)-a.x)*3,-1,1)}
+ if(hammer){
+  const ahead=readsLine(a,hammer.z)?(hammer.z-z)/max(a.v,16):0;
+  const hit=hammerPose(hammer,elapsed+ahead);
+  return clamp(((hit.x>=0?-.7:.7)-a.x)*3,-1,1)
+ }
  if(a.flight){
   const g=a.flight,goal=g.arch!=null&&z<g.z+g.len*.49?g.arch:g.lane;
   return clamp((goal-a.x)*3,-1,1)
@@ -7724,47 +7884,34 @@ function rivalLine(a,turn){
  if(course===2){
   for(const g of sunsetCuts){
    if(z>g.end-51&&z<g.end){
-    const narrow=(a.slot+g.i)%3===0;
+    const narrow=readsLine(a,g.end)&&!a.bump&&!a.shock&&a.x*g.lane>-.09;
     return clamp(((narrow?.755:-.25)*g.lane-a.x)*3.9,-1,1)
    }
    if(z>=g.end&&z<g.merge)return clamp((.14*sin(a.slot+z*.035)-a.x)*3.28+turn*.24,-1,1)
   }
   for(const g of sunsetForks){
-   if(z>=g.end-40&&z<g.end)return clamp((((a.slot+g.i)%2?-.48:.48)*g.lane-a.x)*3.4,-1,1);
+   if(z>=g.end-52&&z<g.end){
+    const line=readsLine(a,g.end)&&a.x*g.lane<.12?-.48:.48;
+    return clamp((line*g.lane-a.x)*3.4,-1,1)
+   }
    if(z>=g.end&&z<g.merge)return clamp(((a.low===g&&z<g.end+109?g.pad:.17*turn)-a.x)*3.3,-1,1)
   }
  }
  if(elapsed>a.next){
   const pad=items.find(o=>o.type==='pad'&&o.z>z+12&&o.z<z+74);
-  a.target=pad&&rand()<.61?pad.x:(rand()-.5)*1.46;
+  a.target=pad&&readsLine(a,pad.z)?pad.x:(rand()-.5)*1.46;
   a.next=elapsed+.9+rand()*1.5
  }
- const gate=items.find(o=>(o.type==='wall'||o.type==='cargo'||o.type==='roller')&&o.z>z-4&&o.z<z+64);
+ const gate=items.find(o=>!o.cleared&&(o.type==='wall'||o.type==='cargo'||o.type==='roller')&&o.z>z-4&&o.z<z+64);
  const hay=items.find(o=>!o.cleared&&(o.type==='hay'||o.type==='drone')&&o.z>z-3&&o.z<z+(course?53:45));
  let aim=a.target;
- if(gate)aim=gate.type==='wall'?gate.pass*.67:-Math.sign(gate.x)*.65;
+ if(gate&&gate.z-z<32+32*rivalPlans[course].read)aim=gate.type==='wall'?gate.pass*.67:-Math.sign(gate.x)*.65;
  else if(hay){
-  const arrival=elapsed+max(0,hay.z-z)/max(18,a.v);
+  const arrival=elapsed+(readsLine(a,hay.z)?max(0,hay.z-z)/max(18,a.v):0);
   const crossing=(hay.type==='drone'?droneX:hayX)(hay.z,arrival);
   if(abs(crossing-a.x)<.72||abs(crossing)<.8)aim=crossing>0?-.59:.59;
   else aim=a.x
  }else if(a.passUntil>elapsed)aim=a.passLane;
- else if(!disabled(a)&&!a.air&&!a.bump&&a.boost<=0&&elapsed>=a.nitroAt&&a.v>18){
-  const ahead=cars.find(b=>sameDeck(a,b)&&b!==a&&!b.finish&&b.d>z&&b.d<z+24&&abs(b.x-a.x)<.55);
-  const clear=abs(turn)<.54&&abs(heading(z+30)-heading(z))<.32;
-  const sprint=lengthM-z<139;
-  if(ahead||clear||sprint||course&&a.land>0){
-   a.nitroAt=elapsed+[12.1,11.3,10.5,10.35,10.25][course];
-   a.boost=1.5*[1.94,2.23,2.37,2.4,2.42][course];
-   if(ahead){
-    const side=a.x<ahead.x?-1:1;
-    const lane=ahead.x+side*.53;
-    a.passLane=abs(lane)<.8?lane:ahead.x-side*.53;
-    a.passUntil=elapsed+1.35;
-    aim=a.passLane
-   }
-  }
- }
  return clamp((aim-a.x)*4,-1,1)*.73
 }
 function stepParticles(dt){
@@ -7817,12 +7964,17 @@ function advance(dt){
   return
  }
  if(scene!=='race')return;
- elapsed+=dt;if(course)moveStations();if(course===4){moveJaws();lockRocks()}powerStep(dt);driveStep(dt);if(duel)otherDrivers(dt);for(let o of items)if(o.cleared)o.x=o.initial+o.sideways*(elapsed-o.cleared)*3.9;else if(o.type==='hay'||o.type==='drone')o.x=(o.type==='hay'?hayX:droneX)(o.z,elapsed);ttl-=dt;flash-=dt;
+ elapsed+=dt;if(course)moveStations();if(course===4){moveJaws();lockRocks()}
+ for(const o of items)if(!o.cleared&&(o.type==='hay'||o.type==='drone'))o.x=(o.type==='hay'?hayX:droneX)(o.z,elapsed);
+ powerStep(dt);driveStep(dt);if(duel)otherDrivers(dt);
+ for(const o of items)if(o.cleared)o.x=o.initial+o.sideways*min(.48,elapsed-o.cleared)*3.9;
+ ttl-=dt;flash-=dt;
  let slip=cars.slice(1).some(a=>sameDeck(a,me)&&!a.orb&&a.d>me.d+3&&a.d<me.d+22&&abs(a.x-me.x)<.22);
  draft=clamp(draft+dt*(slip?1.3:-2),0,1);
  for(let a of cars){
  if(a.finish)continue;let local=a===me,player=local||!!duel,raw=local?direction():duel?.drivers[a.slot].input;if(!a.roll&&!a.ball&&!a.turbo&&!disabled(a))a.boost=max(0,a.boost-dt);if(!a.flight&&!a.launchEnd&&!a.orb){a.air=max(0,a.air-dt);if(!a.air&&a.slam)rabbitLand(a)}if(a.ball&&disabled(a))a.ball=a.ricochet=0;if(a.stun>0||a.orb>0||a.ice>0||a.spin>0||a.flat>0)continue;a.bump=max(0,a.bump-dt);a.cd-=dt;
  let k=course===3?starTurn(a.d):clamp((routeAngle(a.d+7,a.low)-routeAngle(a.d-7,a.low))*3.85,-1,1);
+ if(!player)rivalNitro(a,k);
  let dir=local?wheelVal:duel?duel.drivers[a.slot].wheel:rivalLine(a,k);
  if(!player&&a.ball&&!a.flight&&!a.low&&!splitAt(a.d)){
   const prey=cars.filter(b=>b!==a&&b.d>a.d&&b.d-a.d<45&&!b.finish&&!b.air&&!guarded(b)&&sameDeck(a,b)&&!(a.struck&(1<<b.id))).sort((b,c)=>b.d-c.d)[0];
@@ -7849,7 +8001,7 @@ function advance(dt){
  // A correctly held turn balances the outward slip, while a late correction
  // still has time to move across the lane. Reversing the bend reverses the load.
  const viaduct=course===2&&a.d>sunsetTurn.start-15&&a.d<sunsetTurn.end+12;
- const bend=player&&!a.air&&!a.ball&&!a.flight&&!a.skid&&!disabled(a)?
+ const bend=(player||viaduct)&&!a.air&&!a.ball&&!a.flight&&!a.skid&&!disabled(a)?
   bendDemand(a.d,viaduct?sunsetBends:coursesXY.driftSections[course]):0;
  if(bend){
   const side=Math.sign(bend),push=dir*side;
@@ -7898,13 +8050,14 @@ function advance(dt){
   a.vx=-Math.sign(a.x)*2.9;a.ricochet=.21;
   if(local){tone(355,.15,'triangle',.11,1050);tone(760,.12,'sine',.075,1250,.034)}
  }
- let target=player?cruise:a.base+sin(elapsed*.85+a.id*2)*1.25+clamp((me.d-a.d)*.083,-2.7,4.6);
+ // The same drivetrain for every track, player and CPU. No gap or rank input.
+ let target=cruise;
  if(a.id===3)target+=abs(k)*1.5;
  const core=target,burst=skillGain(a);
  if(a.turbo)target+=nitroGain*1.8;
  else if(a.ball)target+=nitroGain*max(a.boost?1:0,.4+1.1*ease((ballTime-a.ball)/.62));
  else if(a.roll)target+=wheelGain;
- else if(a.boost>0)target+=player?nitroGain:2*[8.25,10.5,10.6,10.7,10.8][course];
+ else if(a.boost>0)target+=nitroGain;
  if(burst)target=max(target,core+burst);
   if(a.flight?.sky&&a.streak>1)target+=a.streak===2?8:12;
  if(player&&(local?draft:duel.drivers[a.slot].draft)>.66)target+=4;
@@ -8017,6 +8170,7 @@ function advance(dt){
  }
  if(!course)tidePass(a,old,oldX);
  for(let o of items){
+ if(o.cleared)continue;
  if(o.type==='windRing'||o.type==='skyCut'||o.type==='cloudKick'){
   if(old<o.z&&a.d>=o.z)tryStation(a,o,course===1?mix(oldX,a.x,(o.z-old)/(a.d-old)):a.x);
   continue
@@ -8027,7 +8181,7 @@ function advance(dt){
  }
  if(o.type==='launch'){if(old<o.z&&a.d>=o.z){if(o.g.side&&a.x*o.g.side>.30){
    a.stunt=o.g.side;a.tricks++;
-   if(local)bottle=min(1,bottle+.32);else if(duel)duel.drivers[a.slot].fuel=min(1,duel.drivers[a.slot].fuel+.32)
+   chargeRift(a,.32)
   }
   if(o.g.sky)flySky(a,o.g);else jump(a,1,o.g.h,o.g);}continue}
  if(o.type==='skyGate'||o.type==='meteor'){
@@ -8045,16 +8199,15 @@ function advance(dt){
     a.rings++;a.streak++;a.bestRun=max(a.streak,a.bestRun);
     const linked=o.exit&&a.streak>=2;
     a.boost=max(a.boost,linked?2.6:1.36);a.v=max(a.v,51);
-    if(duel&&!local&&a.streak>1)duel.drivers[a.slot].fuel=min(1,duel.drivers[a.slot].fuel+.23);
+    if(a.streak>1)chargeRift(a,.23);
     if(local){
-     if(a.streak>1)bottle=min(1,bottle+.23);
      say(linked?'双环接力 · 冲刺 2.6 秒':a.streak>1?a.streak+' 连环 · 氮气回充！':'穿环加速！',.92);chime(4+min(a.streak,8));spray(10)
     }
    }else a.streak=0
   }
   continue
  }
- if(a.flip||o.cleared||o.got&(1<<a.slot))continue;
+ if(a.flip||o.got&(1<<a.slot))continue;
  if(o.type==='vent'){
   if(old<o.z&&a.d>=o.z){o.got|=1<<a.slot;firePass(a,o)}
   continue
@@ -11379,7 +11532,7 @@ function renderPower(o){
   pop();return
  }
  if(o.type==='waterball'){
-  const r=.18+.62*clamp(1-o.owner.blow/.28,0,1);
+  const r=.18+.62*clamp(1-o.owner.blow/bubbleWindup,0,1);
   anchor(o.z,o.x*6.55,1.65+o.owner.blow*.62+(o.y0||0));
   waterBalloon(0,0,0,r);
   if(accents){
@@ -11409,6 +11562,12 @@ function renderPower(o){
 
 
 
+ if(o.type==='burst'&&o.time===3){
+  const p=o.age/.32;
+  anchor(o.z,o.x*laneWidthAt(o.owner),.63);
+  shards('#ffb238',12,.4+p*2.45,1.12,p);
+  halo('#ffdf62',0,.42,0,2.45*(1-p));pop();return
+ }
  if(o.type==='burst'&&o.time===2){
   anchor(o.z,o.x*6.55,1.65+(o.y0||0));
   shards('#83f2ff',15,.65+o.age*5,1.35,o.age/.36);
@@ -11940,7 +12099,8 @@ function obstacle(o){
  if(o.type==='jaw'){anchor(o.z);candyGate(o);pop();return}
  if(o.type==='rail')return;
 
- let t=elapsed;const h0=o.cleared?2.3*sin((elapsed-o.cleared)*6.5):0;
+ if(o.type==='meteor'&&o.cleared)return;
+ let t=elapsed;const h0=o.cleared&&o.type!=='roller'?2.3*sin((elapsed-o.cleared)*6.5):0;
  anchor(o.z,o.x*6.55,h0);
  if(o.type==='meteor'){if(o.syrup)drawPour(o);else if(o.got&lockedRock)drawMeteor(o);pop();return}
  if(o.type==='skyGate'){drawSkyGate(o);pop();return}
@@ -12011,7 +12171,7 @@ function obstacle(o){
   // Two short rotors share one axle. Discharge retracts them under the player's wheels.
   // Retire only this camera's rendering once we pass. Cars following
   // on other clients still see a live roller and the same hitbox.
-  const down=max(o.tripped?ease((t-o.tripped)/.13):0,coastMode?ease((me.d-o.z-2.95)/1.12):0);
+  const down=max(o.cleared?ease((t-o.cleared)/.13):0,o.tripped?ease((t-o.tripped)/.13):0,coastMode?ease((me.d-o.z-2.95)/1.12):0);
   const spark='#a8ffff',orange='#ff791b';
   box('#241a31',0,.038,0,4.17,.067,2.22);
   for(let j=-2;j<=2;j++)lit('#ffc433',j*.76,.08,1,.42,.025,.19,0,-.3);
@@ -12420,7 +12580,7 @@ function render3(){
  pop()}
  }
  }else{
- const rollerAhead=course>=2&&items.find(o=>o.type==='roller'&&o.z>me.d-9&&o.z<me.d+61&&!(course===3&&onCoil(o.z,65)));
+ const rollerAhead=course>=2&&items.find(o=>!o.cleared&&o.type==='roller'&&o.z>me.d-9&&o.z<me.d+61&&!(course===3&&onCoil(o.z,65)));
  const clearance=rollerAhead?ease((61-rollerAhead.z+me.d)/30)*ease((rollerAhead.z-me.d+9)/22):0;
  const gridCam=scene==='count'?ease(count/1.9):0;
  const sweepCam=me.chain?ease(min(me.chain,chainTime-me.chain)/chainExtend):0;
