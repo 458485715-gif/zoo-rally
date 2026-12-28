@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta name="rally-build" content="d8651b64c81d25"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
+<html lang="zh-CN"><head><meta name="rally-build" content="caa09160febba2"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
 <style>
 *{box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}html,body,main{margin:0;width:100%;height:100%;overscroll-behavior:none;overflow:hidden;background:#72def9}main{position:fixed;inset:0;width:100%;height:100dvh;max-height:var(--visible-h,100%);max-width:var(--visible-w,100%)}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}button{position:absolute;border:0;background:transparent;border-radius:18px;cursor:pointer;padding:0;outline:none}button:focus-visible{outline:4px dashed white;outline-offset:3px}#safe{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
 #boot{position:fixed;inset:0;z-index:10;background:radial-gradient(ellipse at 50% 30%,#22b8ce 0%,#06638a 47%,#042542 100%);display:grid;place-content:center;justify-items:center;font:650 15px system-ui,sans-serif;color:#f8ffff}
@@ -6310,7 +6310,7 @@ function start(){
  seed=183+runId++;cars=[];items=[];keys={};touches={};elapsed=0;count=3.25;draft=ttl=flash=0;fx=[];scene='count';redrawUI=true;
  const rivals=animals.map((_,id)=>id).filter(id=>id!==pick);
  for(let i=rivals.length-1;i>0;i--){const j=floor(Math.random()*(i+1));[rivals[i],rivals[j]]=[rivals[j],rivals[i]]}
- const grid=duel?duel.slots.map(s=>s.id):inPractice()&&portTest==='D'?[pick,...rivals.slice(0,2)]:[pick,...rivals.slice(0,5)];
+ const grid=duel?duel.slots.map(s=>s.id):inPractice()&&portTest==='D'?[pick,rivals[0]]:[pick,...rivals.slice(0,5)];
  for(let i=0;i<grid.length;i++)cars.push({id:grid[i],slot:duel?i:grid[i],d:duel?0:[0,8,10,12,-2,-3][i],x:duel?(grid.length===3?(i-1)*.62:i?.38:-.38):[0,-.64,0,.64,-.67,.67][i],v:0,vx:0,bump:0,air:0,duration:1,peak:0,flight:null,boost:0,jumps:0,skyJumps:0,stripMetres:0,stripWins:0,stripMask:0,cuts:0,paint:0,pole:0,poleRun:0,target:[0,-.64,0,.64,-.67,.67][i],next:2.6,finish:0,cd:0,nitros:0,slam:false,zap:0,flip:0,knock:0,flat:0,rebound:0,block:null,cool:0,uses:0,hits:0,ice:0,spin:0,immune:0,roll:0,ball:0,ricochet:0,jet:0,splash:0,washed:0,land:0,stun:0,rings:0,streak:0,bestRun:0,shock:0,cheer:0,cheered:-1,chain:0,struck:0,shove:0,kickD:0,kickX:0,orb:0,blow:0,perfect:0,low:null,drops:0,recovery:0,stunt:0,skims:0,tricks:0,gates:0,gum:0,shield:0,turbo:0});
  effects=[];
  hornTime=-10;me=cars[0];
@@ -6357,9 +6357,9 @@ function start(){
  if(inPractice()){
   const origin=trialSpan().from;
   for(const a of cars)a.d+=origin;
-  // In D a rival commits to each arm. They drive the same course and speed rules as PVE.
-  if(portTest==='D'&&!duel)for(const [i,a] of cars.entries())if(i)
-   Object.assign(a,{x:i===1?.53:-.53,nitroAt:17,think:17})
+  // The practice partner leaves room for the player to pick first. This
+  // only sets the starting stagger, never the speed, throttle or race result.
+  if(portTest==='D'&&!duel)Object.assign(cars[1],{d:origin-18,x:.04,nitroAt:17,think:17})
  }
  items.sort((a,b)=>a.z-b.z)
 
@@ -8274,6 +8274,11 @@ function advance(dt){
  if(a.d>=finishLine){a.peels=a.glide=a.chain=0;a.slam=false;a.finish=elapsed-(a.d-finishLine)/max(a.v,run/dt,.1);a.ball=a.ricochet=0;a.d=finishLine}
  }
  for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++){let a=cars[i],b=cars[j];if(a.spanMode||b.spanMode||a.ghostTill>elapsed||b.ghostTill>elapsed||a.ice||b.ice||a.stun||b.stun||a.orb||b.orb||!sameDeck(a,b)||a.finish||b.finish||a.air||b.air||a.flip||b.flip||a.spin||b.spin||a.flat||b.flat||a.block||b.block||abs(a.d-b.d)>3.4)continue;let dif=a.x-b.x,space=(a.id===1||b.id===1)?.328:.39;
+ // x is normalized independently on each arm. Maintain the collision envelope in metres.
+ if(course===2&&a.d>=sunsetWeave.end&&a.d<sunsetWeave.merge&&b.d>=sunsetWeave.end&&b.d<sunsetWeave.merge){
+  const width=min(sunsetWeave.width(a),sunsetWeave.width(b));
+  space=min(1.68,space*6.55/max(1,width))
+ }
  if((a.ball||b.ball)&&abs(dif)<.43){
   const roller=a.ball?a:b,victim=a.ball?b:a;
   if(!disabled(roller)&&!victim.ball&&!(roller.struck&(1<<victim.id))){
@@ -10395,7 +10400,10 @@ function buildHarbourExchange(){
  function ai(a,turn){
   const z=a.d,k=lowIndex(a.low)&1,r=forks[k];
   let target=turn*.24;
-  if(z<g.end&&crossingOn)target=(cars.indexOf(a)%2?.49:-.49);
+  if(z<g.end&&crossingOn){
+   if(portTest==='D')target=me.d>=g.end?(me.low===g?-.52:.52):me.x>.07?-.44:me.x<-.07?.44:0;
+   else target=cars.indexOf(a)%2?.49:-.49
+  }
   else if(r.enabled&&z>=r.end-62&&z<r.end){
    const arrival=elapsed+(port.lift[0]-z)*spanScale/max(22,a.v);
    const clear=r!==quay||!bridgeAt(arrival+.08).closed;
