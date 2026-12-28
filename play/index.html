@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta name="rally-build" content="a0e3252cda6f6f"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
+<html lang="zh-CN"><head><meta name="rally-build" content="047ea84f2eadde"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
 <style>
 *{box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}html,body,main{margin:0;width:100%;height:100%;overscroll-behavior:none;overflow:hidden;background:#72def9}main{position:fixed;inset:0;width:100%;height:100dvh;max-height:var(--visible-h,100%);max-width:var(--visible-w,100%)}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}button{position:absolute;border:0;background:transparent;border-radius:18px;cursor:pointer;padding:0;outline:none}button:focus-visible{outline:4px dashed white;outline-offset:3px}#safe{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
 #boot{position:fixed;inset:0;z-index:10;background:radial-gradient(ellipse at 50% 30%,#22b8ce 0%,#06638a 47%,#042542 100%);display:grid;place-content:center;justify-items:center;font:650 15px system-ui,sans-serif;color:#f8ffff}
@@ -3877,6 +3877,7 @@ function createRaceSound({engineOnly=false}={}){
  // The surf guitar and carnival horns share more of the motor's range.
  const trackMix=[.472,.422,.422,.422,.45];
  const cache=new Map(),shots=new Set();
+ let jet=null;
  let engine=null,musicLoop=null,voice=null,ctx=null,master=null;
  let focus=-10,passAt=-10,callAt=-10,impactAt=-10,car=null,previous=null;
  let finishHeard=false,position=0,trackId=-1,trackSince=0,driverId=-1,driverSince=0;
@@ -3989,13 +3990,33 @@ function createRaceSound({engineOnly=false}={}){
   g.gain.setValueAtTime(level,t+duration*.74);
   g.gain.linearRampToValueAtTime(0,t+duration);
   v.connect(g);v.envelope=g.gain;shots.add(v);
-  v.onended=()=>{v.disconnect();g.disconnect();if(side)side.disconnect();shots.delete(v);if(v===voice)voice=null};
+  v.onended=()=>{v.disconnect();g.disconnect();if(side)side.disconnect();shots.delete(v);if(v===jet)jet=null;if(v===voice)voice=null};
   v.start(t,offset);v.stop(t+duration);
   return v
  }
+ function endSprint(){
+  if(!jet)return;
+  const s=jet,t=now(),p=s.envelope;jet=null;
+  if(p.cancelAndHoldAtTime)p.cancelAndHoldAtTime(t);
+  else{const level=p.value;p.cancelScheduledValues(t);p.setValueAtTime(level,t)}
+  p.linearRampToValueAtTime(0,t+.05);s.stop(t+.055)
+ }
+ // Play on the local activation (or the host acknowledgement), never on
+ // a map bonus or as a consequence of seeing a timer in a render frame.
+ function sprint(seconds){
+  if(!active()||seconds<=0||scene!=='race'||!me||me.finish)return false;
+  if(ctx!==audio)prepare();
+  endSprint();
+  jet=one('nitro',cockpit?.79:.88,1,0,0,limit(seconds+.1,.32,3.12));
+  if(!jet)return false;
+  if(engine)engine.jetAt=now();
+  focus=Math.max(focus,now()+.24);
+  if(musicLoop)score(musicLoop.key);
+  return true
+ }
  function cancelShots(){
   for(const s of shots)s.stop(now());
-  shots.clear();voice=null;
+  shots.clear();voice=null;jet=null;
   // Pausing or muting cancels the voice, so an overtake immediately after
   // resuming should no longer be ducked by a call that cannot be heard.
   voiceKind='';callAt=focus=-10
@@ -4055,7 +4076,7 @@ function createRaceSound({engineOnly=false}={}){
   let gear=1;
   while(gear<6&&a.v>shiftAt[gear]*p[4])gear++;
   engine={gear,p,body,detail,volume,filter,detailGain,
-   cut:-1,last:now(),speed:a.v,poke:false,load:0,steady:0,coast:false,exit:0,jetAt:-1};
+   cut:-1,last:now(),speed:a.v,poke:false,load:0,steady:0,coast:false,jetAt:-1};
  }
  // The thresholds are in metres per second. Use separate downshift
  // points so a speed hovering around a ratio never chatters between gears.
@@ -4067,11 +4088,7 @@ function createRaceSound({engineOnly=false}={}){
   const speed=staged||a.ice||a.orb||a.flat||a.stun||a.block?0:Math.max(0,a.v);
   const ramp=(speed-e.speed)/dt;
   const exit=staged||coast?0:a.driftBoost||0;
-  // One exhaust rush as grip returns, independent of rendering and guest updates.
-  if(exit>e.exit+.035&&a.driftSpan-exit<.2&&t-e.jetAt>.48){
-   e.jetAt=t;one('pass',.34,1.36,0,0,.63)
-  }
-  e.exit=exit;
+  if(jet&&coast)endSprint();
   const impulse=Math.max(0,1-(t-e.jetAt)/.41);
   const full=!!(exit||a.turbo||a.boost||a.roll||a.ball);
   const hot=!coast&&(full||ramp>6);
@@ -4187,6 +4204,7 @@ function createRaceSound({engineOnly=false}={}){
   const changed=previous!==scene;
   previous=scene;
   if(scene==='end'||me.finish){
+   endSprint();
    if(engine||musicLoop){stopEngine();endMusic(false)}
    if(!finishHeard&&cache.get('drive')?.buffer){
     finishHeard=true;one('crowd',.767,1,0,0,4.8)
@@ -4199,7 +4217,7 @@ function createRaceSound({engineOnly=false}={}){
   passes(me);
   return !engineOnly&&score(trackKey())
  }
- return {prepare,sync,action,reset:hush,get gear(){return engine?.gear||0},get ready(){return !!(cache.get('drive')?.buffer&&cache.get(driverKey())?.buffer&&(engineOnly||cache.get(trackKey())?.buffer))}}
+ return {prepare,sync,action,sprint,reset:hush,get gear(){return engine?.gear||0},get ready(){return !!(cache.get('drive')?.buffer&&cache.get(driverKey())?.buffer&&(engineOnly||cache.get(trackKey())?.buffer))}}
 }
 
 ;
@@ -5441,7 +5459,7 @@ function skillInfo(id,role){
  return '<div><b>'+role+' · '+a[6]+' '+a[8]+'秒</b><span>'+a[7]+(id===5?'':' <strong class="perk">命中加速'+hitBoost[hitType[id]]+'秒</strong>')+'</span></div>'
 }
 // The relay version identifies the transport. Peers must also agree on the course layout.
-const relayVersion='racing21',protocol='racing29',emptySeat=()=>({id:null,ready:false});
+const relayVersion='racing21',protocol='racing30',emptySeat=()=>({id:null,ready:false});
 const validDriver=i=>Number.isInteger(i)&&i>=0&&i<animals.length;
 function sendDuel(msg,to){
  const r=duel;if(!r||r.left)return;
@@ -6317,7 +6335,7 @@ function pause(){
 function home(){tyreContact();raceSound?.reset();recital?.reset();if(duel||room.open)closeDuel();fx=[];scene='menu';help=false;keys={};touches={};redrawUI=true;choosing=T}
 function resume(){if(duel&&!duel.host){sendDuel(["resume"]);return}if(duel)duel.wantDraft=duel.peerDraft=false;scene=prev;redrawUI=true}
 function overlay(){
- if(help)modal('比赛怎么玩','PVE 单人六车 · 多人PVP 2–3 人',['① 自动前进，用 ◀ ▶ 或 A / D 转向','② 过弯漂移蓄能，松手保持方向','③ 有能量即可点加速或按 J','可分次蓄能，点一次全部用完，最长 2 秒',course===4?'④ 机器扫臂和压模 · 沿青色箭头躲':course===3?'④ 贴内壁沿彩带开，跑满六成提速':course===2?'④ 左走沿岸抢小桥，右走断桥俯冲':course?'④ 踩金台连飞，瞄准飞艇落点':'④ 涨潮靠左避浪，退潮靠右抢内弯',course===4?'沿传送带加速，提前避开扫臂':'能量不够一格也能用，未用的留到下一弯'],[['我知道了',()=>help=false],['引擎录音来源',()=>window.open('./sound/credits.html','_blank','noopener')]]);
+ if(help)modal('比赛怎么玩','PVE 单人六车 · 多人PVP 2–3 人',['① 自动前进，用 ◀ ▶ 或 A / D 转向','② 松手轻微回正，贴边辅助脱困','③ 有能量即可点加速或按 J','累计漂移 4 秒，可加速 3 秒，点一次用完',course===4?'④ 机器扫臂和压模 · 沿青色箭头躲':course===3?'④ 贴内壁沿彩带开，跑满六成提速':course===2?'④ 左走沿岸抢小桥，右走断桥俯冲':course?'④ 踩金台连飞，瞄准飞艇落点':'④ 涨潮靠左避浪，退潮靠右抢内弯',course===4?'沿传送带加速，提前避开扫臂':'能量不够一格也能用，未用的留到下一弯'],[['我知道了',()=>help=false],['引擎录音来源',()=>window.open('./sound/credits.html','_blank','noopener')]]);
  else if(scene==='pause'&&duel)duelPause();
  else if(scene==='pause')modal('中场歇一歇',tracks[course].title,[animals[pick][0]+' '+animals[pick][1]+'  ·  '+animals[pick][6],'使用道具 '+me.uses+' 次 · '+courseStat(),'目前第 '+rank()+' 名'],[['继续比赛',resume],['回到车库',home]]);
  else if(scene==='end'&&duel)duelResult();
@@ -7607,7 +7625,7 @@ function powerStep(dt){
  effects=effects.filter(o=>o.life>0&&o.z<lengthM)
 }
 // One energy store per car. Energy is in seconds and persists across bends.
-const driftMax=2,driftGain=nitroGain;
+const driftMax=3,driftFillTime=4,driftGain=nitroGain;
 function cancelSlide(a){a.driftAngle=0;a.sliding=false}
 function releaseControls(){
  steerTouches.clear();wheelVal=0;keys={};
@@ -7626,7 +7644,7 @@ function cornerDrift(a,dt,dir,raw,curve){
  const turning=raw*curve>.045&&raw*a.driftAngle>slideOn/3;
  a.sliding=turning&&raw*a.driftAngle>slideOn&&!a.driftBoost;
  if(a.sliding){
-  a.driftCharge=min(driftMax,a.driftCharge+dt);
+  a.driftCharge=min(driftMax,a.driftCharge+dt*driftMax/driftFillTime);
   if(a.driftCharge>driftMax-1e-6)a.driftCharge=driftMax
  }
  return turning
@@ -7636,7 +7654,8 @@ function canIgnite(a){
  return scene==='race'&&!a.finish&&a.driftCharge>0&&!a.driftBoost&&!disabled(a)&&!a.wallTime&&!a.ball&&!a.roll&&!a.turbo
 }
 function boostCue(){
- tone(114,.42,'triangle',.095,730);spray(14)
+ if(!raceSound?.sprint?.(me.driftSpan))tone(114,.34,'triangle',.135,730);
+ spray(14)
 }
 function nitro(){
  if(!canIgnite(me))return;
@@ -7669,8 +7688,27 @@ function steerChassis(a,dt,raw,longitudinal,initial){
  const gain=lock*(.6+.4*bite)+(correcting?min(.026,abs(angle)*.075):0);
  const grip=a.skid?.36:a.air?.57:1;
  const yawStep=raw*grip*max(gain*max(travel,dt*13),a.wallTime&&correcting?1.57*dt:0);
- const yaw=angle+yawStep;
- const mid=angle+(yawStep-turn)*.5;
+ // On release take up a quarter of the road rotation. Only intervene
+ // strongly at the rail. Never pick a lane, cross the centreline for the
+ // driver, or count the wheel correction as a drift.
+ const rail=Math.sign(a.x),outward=rail*angle;
+ const near=ease((abs(a.x)-.81)/.19);
+ let yaw=angle+yawStep;
+ if(!a.air&&!a.ball&&!a.skid&&!disabled(a)&&!a.push&&!a.shove){
+  if(!raw){
+   const follow=.25+.50*near;
+   const inward=-rail*near*.088;
+   yaw=turn*follow+mix(angle,inward,1-Math.exp(-dt*(1.24+3.9*near)))
+  }else if(near&&outward>0&&raw===-rail){
+   // Steering away takes priority even at very low speed.
+   yaw-=rail*min(outward,near*1.45*dt)
+  }
+  if(a.wallTime&&outward>0){
+   const catchUp=1-Math.exp(-dt*(raw===rail?5:raw?11:6));
+   yaw=mix(yaw,turn-rail*(raw===rail?0:raw?.25:.145),catchUp)
+  }
+ }
+ const mid=(angle+yaw-turn)*.5;
  const forward=longitudinal*max(0,cos(mid))/clamp(1-k*a.x*width,.64,1.42);
  let side=sin(mid)*a.v/width;
  if(a.push)side+=Math.sign(a.slideDir||a.vx||0)*1.32;
@@ -7680,14 +7718,14 @@ function steerChassis(a,dt,raw,longitudinal,initial){
  a.yawOffset=yaw;
  const wall=abs(x)>=1&&x*side>0&&!a.air&&!a.ball;
  if(!wall){a.wallTime=0;return forward}
- // A glance scrubs speed. A sustained nose-first collision ends progress
- // until the player steers clear. The rail is not a guide rail.
+ // A glancing hit costs speed. Sliding along the rail keeps enough
+ // forward motion to steer out, even if the wrong key stays held.
  if(!a.wallTime){
-  a.v*=.82-.42*abs(sin(mid));
+  a.v*=.87-.32*abs(sin(mid));
   if(a===me&&a.v>9){flash=.1;tone(129,.14,'triangle',.10,49)}
  }
  a.wallTime+=dt;a.vx=0;
- const friction=1-ease(a.wallTime/.46);
+ const friction=1-.49*ease(a.wallTime/.48);
  a.v=min(a.v,cruise*.72*friction);
  return forward*friction
 }
@@ -8183,7 +8221,10 @@ function advance(dt){
  if(player&&(local?draft:duel.drivers[a.slot].draft)>.66)target+=4;
   // A brush at turn-in should not feel like a brake tap. Only sustained
   // contact with the barrier gets the full penalty, never steering away.
-  if(abs(a.x)>.887&&!a.air&&!a.ball&&!a.shield&&a.x*a.vx>=-.02){
+  if(manual&&!raw&&abs(a.x)>.825&&!a.air&&!a.ball&&!a.shield){
+   // Running wide costs speed. Holding a clean line is always quicker.
+   target*=1-.36*ease((abs(a.x)-.825)/.155)
+  }else if(abs(a.x)>.887&&!a.air&&!a.ball&&!a.shield&&a.x*a.vx>=-.02){
    target*=1-.26*ease((abs(a.x)-.887)/.113)
   }
  if(a.flight)target=max(target,48);if(a.bump>0)target*=course===2&&a.hoist<0&&a.low===dockSpurs[1]?.30:.67;if(a.shock)target*=1-.67*ease(a.shock/.92);if(a.flip>0)target*=.49;if(a.zap>0)target*=.48+.52*(1-a.zap/zapTime)**3;
@@ -15068,7 +15109,7 @@ function hud(){
  if(me.spanMode===3)msg=me.spanY<-2?'落水 · 即将复活':'错过开桥时间';
  else if(me.spanMode===2)msg=me.air?'跃过桥缝！':'借坡起跳';
  else if(me.ghostTill>elapsed)msg='已复活 · 左走滨水弯道';
- else if(me.wallTime>.16&&!disabled(me))msg=me.x>0?'◀ 按左转离开护栏':'按右转离开护栏 ▶';
+ else if(me.wallTime>.28&&!disabled(me)&&direction()*me.x>0)msg=me.x>0?'◀ 按左转离开护栏':'按右转离开护栏 ▶';
  if(msg){
   // On the high bridge the centre of the frame is the line of sight to
   // the gap and to the rising silhouette of the shortcut on the next bend.
@@ -15444,7 +15485,7 @@ function buildSummer(){
 
 function safeRallySound(mix){
  if(!mix)return null;
- for(const name of ['sync','prepare','action','reset']){
+ for(const name of ['sync','prepare','action','sprint','reset']){
   const method=mix[name];
   if(method)mix[name]=function(...args){
    try{return method(...args)}catch(e){optionalSound(name,e);return false}
