@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta name="rally-build" content="fc640966997929"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
+<html lang="zh-CN"><head><meta name="rally-build" content="d8651b64c81d25"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
 <style>
 *{box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}html,body,main{margin:0;width:100%;height:100%;overscroll-behavior:none;overflow:hidden;background:#72def9}main{position:fixed;inset:0;width:100%;height:100dvh;max-height:var(--visible-h,100%);max-width:var(--visible-w,100%)}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}button{position:absolute;border:0;background:transparent;border-radius:18px;cursor:pointer;padding:0;outline:none}button:focus-visible{outline:4px dashed white;outline-offset:3px}#safe{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
 #boot{position:fixed;inset:0;z-index:10;background:radial-gradient(ellipse at 50% 30%,#22b8ce 0%,#06638a 47%,#042542 100%);display:grid;place-content:center;justify-items:center;font:650 15px system-ui,sans-serif;color:#f8ffff}
@@ -4794,13 +4794,13 @@ const tracks=[{title:'椰子湾',len:2520,tag:'COCONUT BAY',hint:'潮汐海岸'}
 // Optional, isolated practice links. A normal QR visit keeps the full race.
 const portTestCode=new URLSearchParams(location.search).get('portTest');
 const portTest=['A','B','C','D'].includes(portTestCode)?portTestCode:'';
-const practiceNames={A:'上下交错',B:'小桥捷径',C:'吊箱仓库',D:'飞降抢桥'};
+const practiceNames={A:'上下交错',B:'小桥捷径',C:'吊箱仓库',D:'对向双轨'};
 const inPractice=()=>!!portTest&&course===2;
 // A practice run uses real track coordinates but measures just one decision.
 // Keep lengthM unchanged for geometry, scene streaming and the normal finish.
 function trialSpan(){
- const fork=portTest==='A'?sunsetWeave:dockSpurs[portTest==='C'?1:0];
- const from=portTest==='D'?sunsetWeave.port.fall[0]-108:fork.end-({A:76,B:172,C:176}[portTest]);
+ const fork=portTest==='A'||portTest==='D'?sunsetWeave:dockSpurs[portTest==='C'?1:0];
+ const from=fork.end-({A:76,B:172,C:176,D:94}[portTest]);
  return {fork,from,to:fork.merge+78}
 }
 function nextTrial(){
@@ -4810,17 +4810,17 @@ function nextTrial(){
 }
 function trialResult(){
  const bridge=['滨水 S 弯','小桥捷径'];
- const routes={A:['海底连弯','高桥俯冲'],B:bridge,D:bridge,C:['外绕码头',me.hoist<0?'仓库碰箱':'穿过仓库']};
+ const routes={A:['海底连弯','高桥俯冲'],B:bridge,D:[me.smallCut?'沿岸小桥':'沿岸连弯','断桥俯冲'],C:['外绕码头',me.hoist<0?'仓库碰箱':'穿过仓库']};
  return routes[portTest][me.tookSpur?1:0]+'  ·  分段 '+((me.rejoinAt||elapsed)-(me.forkAt||0)).toFixed(2)+' 秒'
 }
-const crossingOn=portTest==='A',drawbridgeOn=!portTest||portTest==='B'||portTest==='D',warehouseOn=portTest==='C';
-const onDive=a=>drawbridgeOn?!a.low:crossingOn&&a.low===sunsetWeave;
+const submerged=portTest==='A',crossingOn=!portTest||portTest==='D'||submerged,drawbridgeOn=!portTest||portTest==='B'||portTest==='D',warehouseOn=portTest==='C';
+const onDive=a=>crossingOn&&a.low===sunsetWeave;
 const startTrack=portTest?2:Number(new URLSearchParams(location.search).get('track'))-1;
 if(portTest)tracks[2].hint=practiceNames[portTest];
 let course=Number.isInteger(startTrack)&&tracks[startTrack]?startTrack:([0,1,2,3,4][+storeGet('course',0)]||0),lengthM=tracks[course].len;
 if(lookLi&&studioDriver){pick=Number(studioDriver[1]??1);course=0;lengthM=tracks[0].len}
 function selectCourse(i){course=i;lengthM=tracks[i].len;save('course',i);chime(3+i*3);redrawUI=true}
-const bestKey=()=>(course===2?'bestHarbor27_':'bestRoute20_')+course+'_'+lengthM;
+const bestKey=()=>(course===2?'bestHarbor28_':'bestRoute20_')+course+'_'+lengthM;
 const cruise=25.7*1.5, nitroGain=15*2, nitroSeconds=2.36*1.5, wheelGain=nitroGain*1.5;
 const nitroLimit=4.3*1.5,refuel=(fuel,dt)=>min(1,fuel+dt*.1);
 // Difficulty changes decision timing and line choice, never engine output.
@@ -5127,7 +5127,7 @@ function previewRoute(x,y,u){
  label(inPractice()?practiceNames[portTest]:['海岸抢线','空中连跳','跨港双轨','贴壁螺旋','机械糖厂'][course],tab/2+3,h*.705,port?13:16,'#76eddb');
  line(tab,9,tab,h-9,'#c9eff44d',1);
  if(inPractice()){
-  const cols={A:['海底连弯','高桥俯冲'],B:['滨水 S 弯','小桥捷径'],D:['滨水 S 弯','小桥捷径'],C:['吊箱仓库','外绕码头']}[portTest];
+  const cols={A:['海底连弯','高桥俯冲'],B:['滨水 S 弯','小桥捷径'],D:['沿岸抢桥','断桥俯冲'],C:['吊箱仓库','外绕码头']}[portTest];
   const key=port?100:135;
   label('左  '+cols[0],tab+10,h*.29,port?13:17,'#75f6e4','left');
   label('右  '+cols[1],tab+10,h*.71,port?13:17,'#ffc05e','left');
@@ -5136,6 +5136,7 @@ function previewRoute(x,y,u){
   const path=cuts[0]||lower;
   paint(null,portTest==='C'?'#ffbd50':'#78f9df',3.4,route);
   paint(null,portTest==='C'?'#78f9df':'#ffbd50',3.4,path);
+  if(portTest==='D')paint(null,'#ffbd50',2.55,cuts[1]);
   end();oval(tab+key+6,h/2,4,4,'#78f9df',ink,1);check(width-24,h/2-8,14,11,4,3);
   end();return
  }
@@ -5427,7 +5428,7 @@ function skillInfo(id,role){
  return '<div><b>'+role+' · '+a[6]+' '+a[8]+'秒</b><span>'+a[7]+(id===5?'':' <strong class="perk">命中加速'+hitBoost[hitType[id]]+'秒</strong>')+'</span></div>'
 }
 // The relay version identifies the transport. Peers must also agree on the course layout.
-const relayVersion='racing21',protocol='racing27',emptySeat=()=>({id:null,ready:false});
+const relayVersion='racing21',protocol='racing28',emptySeat=()=>({id:null,ready:false});
 const validDriver=i=>Number.isInteger(i)&&i>=0&&i<animals.length;
 function sendDuel(msg,to){
  const r=duel;if(!r||r.left)return;
@@ -6138,7 +6139,7 @@ carFields.push('touchdown','caught','sparkAt','sparkId','cuts','pole','poleRun',
 const powerFields='x z age life speed x0 z0 y0 time hit'.split(' ');
 const powerNames=['burst','wave','ice','banana','acorn','waterball','bolt','frostTrail'];
 carFields.push('skid','hopStep','glide','froze','peels','peelDelay','ramCount','tow');
-carFields.push('harborAir','portAir','hoist');
+carFields.push('harborAir','portAir','hoist','portGate','spanStart','spanMode','spanY','spanTilt','ghostTill');
 const packDuel=(obj,fields)=>fields.map(k=>k==='finish'?obj.finish:Math.round((+obj[k]||0)*10000)/10000);
 function unpackDuel(obj,values,fields){
  if(values.length!==fields.length)throw Error();
@@ -6236,6 +6237,7 @@ function guestRender(dt){
  // Bounded visual extrapolation only. Never advance timers, skills or the finish locally.
  const lag=clamp((performance.now()-r.frame)/1000,0,.075);
  cars.forEach((a,i)=>{
+  if(a.spanMode){sunsetWeave.crossBridge(a,elapsed+lag,true);return}
   if(a.finish||disabled(a))return;
   let z=r.poses[i][0]+a.v*lag;
   if(course===1){
@@ -6254,6 +6256,7 @@ function guestRender(dt){
      if(g.weave){
       const fork=dockSpurs[g.index(prev,a.low)&1];
       if(fork.enabled&&prev<fork.end)stop=fork.end;
+      else if(a.low===fork&&prev<g.port.lift[0])stop=g.port.lift[0];
       else if(fork.enabled&&prev<fork.merge)stop=fork.merge
      }
      z=min(stop-.0001,prev+a.v*lag/sunsetStep(prev,a.low))
@@ -6282,12 +6285,12 @@ function pause(){
 function home(){tyreContact();raceSound?.reset();recital?.reset();if(duel||room.open)closeDuel();fx=[];scene='menu';help=false;keys={};touches={};redrawUI=true;choosing=T}
 function resume(){if(duel&&!duel.host){sendDuel(["resume"]);return}if(duel)duel.wantDraft=duel.peerDraft=false;scene=prev;redrawUI=true}
 function overlay(){
- if(help)modal('比赛怎么玩','PVE 单人六车 · 多人PVP 2–3 人',['① 右手按 ◀ ▶ 转向，松手回正','② 左手点加速，充满后可以再用','③ 攻击命中后加速，每次出招限一次',course===4?'④ 机器扫臂和压模 · 沿青色箭头躲':course===3?'④ 贴内壁沿彩带开，跑满六成提速':course===2?'④ 飞降后走左侧连弯或右侧小桥':course?'④ 踩金台连飞，瞄准飞艇落点':'④ 涨潮靠左避浪，退潮靠右抢内弯',course===4?'沿传送带加速，提前避开扫臂':'被击飞后亮圈时点加速 · 免费冲刺'],[['我知道了',()=>help=false],['引擎录音来源',()=>window.open('./sound/credits.html','_blank','noopener')]]);
+ if(help)modal('比赛怎么玩','PVE 单人六车 · 多人PVP 2–3 人',['① 右手按 ◀ ▶ 转向，松手回正','② 左手点加速，充满后可以再用','③ 攻击命中后加速，每次出招限一次',course===4?'④ 机器扫臂和压模 · 沿青色箭头躲':course===3?'④ 贴内壁沿彩带开，跑满六成提速':course===2?'④ 左走沿岸抢小桥，右走断桥俯冲':course?'④ 踩金台连飞，瞄准飞艇落点':'④ 涨潮靠左避浪，退潮靠右抢内弯',course===4?'沿传送带加速，提前避开扫臂':'被击飞后亮圈时点加速 · 免费冲刺'],[['我知道了',()=>help=false],['引擎录音来源',()=>window.open('./sound/credits.html','_blank','noopener')]]);
  else if(scene==='pause'&&duel)duelPause();
  else if(scene==='pause')modal('中场歇一歇',tracks[course].title,[animals[pick][0]+' '+animals[pick][1]+'  ·  '+animals[pick][6],'使用道具 '+me.uses+' 次 · '+courseStat(),'目前第 '+rank()+' 名'],[['继续比赛',resume],['回到车库',home]]);
  else if(scene==='end'&&duel)duelResult();
  else if(scene==='end'&&inPractice())modal(portTest+' · '+practiceNames[portTest],'落日双轨 · 后段试跑',
-  [trialResult(),(cars.length>1?'第 '+rank()+' 名  /  '+cars.length+' 辆车  ·  用时 ':'单车试跑 · 用时 ')+elapsed.toFixed(2)+' 秒','试跑不计入全程纪录'],[['再跑一次',start],[portTest==='D'?'单练小桥':'断桥飞降 · 小桥捷径',nextTrial],['回到车库',home]]);
+  [trialResult(),(cars.length>1?'第 '+rank()+' 名  /  '+cars.length+' 辆车  ·  用时 ':'单车试跑 · 用时 ')+elapsed.toFixed(2)+' 秒','试跑不计入全程纪录'],[['再跑一次',start],[portTest==='D'?'单练小桥':'对向双轨 · 小桥捷径',nextTrial],['回到车库',home]]);
  else if(scene==='end'){let n=rank();modal(['冠军出炉！','就差一点！','登上领奖台！','快乐完赛！','兜风也很棒！','下次再冲！'][n-1],animals[pick][1]+'  ·  第 '+n+' 名  /  '+cars.length+'     '+elapsed.toFixed(2)+' 秒',['加速 '+me.nitros+' 次  ·  '+courseStat(),course===4?'糖门 '+me.gates+'/'+dragonLocks.length+' · 擦身加速 '+me.skims+' 次':course===3?'穿环 '+me.rings+' / '+orbitGates.length+'  ·  最长连中 '+me.bestRun:course===2?'压中加速带 '+me.recovery+' 次  ·  抄近道 '+me.cuts+' 次':course?'精准着陆 '+me.perfect+' 次 · 最长 '+me.bestRun+' 连飞':'使用道具 '+me.uses+' 次 · '+(pick===5?'本场第 '+n+' 名':'命中 '+me.hits+' 次'),'个人最快   '+Number(storeGet(bestKey(),elapsed)).toFixed(2)+' 秒'],[[course===4?'再跑一场':'下一关',()=>{if(course<tracks.length-1)selectCourse(course+1);start()}],['回到车库',home]])}
 }
 let hornTime=-10;function honk(){if(scene!=='race'||T-hornTime<.85)return;hornTime=T;let pitch=[155,798,587,330,480,940,705,529,662,122][pick];tone(pitch,.22,'triangle',.15,pitch*1.35);tone(pitch*1.22,.33,'triangle',.13,pitch*.88,.16);say(['噗噜噜！','吱吱！','让一让呀！','嘎嘎！','上面风好大！','抓紧啦！吱！','香蕉来咯！','小心扎胎！','噗，起飞啦！','哞！闪开！'][pick],.72)}
@@ -6307,7 +6310,7 @@ function start(){
  seed=183+runId++;cars=[];items=[];keys={};touches={};elapsed=0;count=3.25;draft=ttl=flash=0;fx=[];scene='count';redrawUI=true;
  const rivals=animals.map((_,id)=>id).filter(id=>id!==pick);
  for(let i=rivals.length-1;i>0;i--){const j=floor(Math.random()*(i+1));[rivals[i],rivals[j]]=[rivals[j],rivals[i]]}
- const grid=duel?duel.slots.map(s=>s.id):inPractice()&&portTest==='D'?[pick]:[pick,...rivals.slice(0,5)];
+ const grid=duel?duel.slots.map(s=>s.id):inPractice()&&portTest==='D'?[pick,...rivals.slice(0,2)]:[pick,...rivals.slice(0,5)];
  for(let i=0;i<grid.length;i++)cars.push({id:grid[i],slot:duel?i:grid[i],d:duel?0:[0,8,10,12,-2,-3][i],x:duel?(grid.length===3?(i-1)*.62:i?.38:-.38):[0,-.64,0,.64,-.67,.67][i],v:0,vx:0,bump:0,air:0,duration:1,peak:0,flight:null,boost:0,jumps:0,skyJumps:0,stripMetres:0,stripWins:0,stripMask:0,cuts:0,paint:0,pole:0,poleRun:0,target:[0,-.64,0,.64,-.67,.67][i],next:2.6,finish:0,cd:0,nitros:0,slam:false,zap:0,flip:0,knock:0,flat:0,rebound:0,block:null,cool:0,uses:0,hits:0,ice:0,spin:0,immune:0,roll:0,ball:0,ricochet:0,jet:0,splash:0,washed:0,land:0,stun:0,rings:0,streak:0,bestRun:0,shock:0,cheer:0,cheered:-1,chain:0,struck:0,shove:0,kickD:0,kickX:0,orb:0,blow:0,perfect:0,low:null,drops:0,recovery:0,stunt:0,skims:0,tricks:0,gates:0,gum:0,shield:0,turbo:0});
  effects=[];
  hornTime=-10;me=cars[0];
@@ -6353,7 +6356,10 @@ function start(){
  }
  if(inPractice()){
   const origin=trialSpan().from;
-  for(const a of cars)a.d+=origin
+  for(const a of cars)a.d+=origin;
+  // In D a rival commits to each arm. They drive the same course and speed rules as PVE.
+  if(portTest==='D'&&!duel)for(const [i,a] of cars.entries())if(i)
+   Object.assign(a,{x:i===1?.53:-.53,nitroAt:17,think:17})
  }
  items.sort((a,b)=>a.z-b.z)
 
@@ -7150,9 +7156,9 @@ function jump(a,duration,peak,g=null){
 }
 let effects=[];
 const dizzyTime=1.12;
-const disabled=a=>a.stun>0||a.orb>0||a.flip>0||a.ice>0||a.spin>0||a.knock>0||a.flat>0||!!a.block;
+const disabled=a=>!!a.spanMode||a.stun>0||a.orb>0||a.flip>0||a.ice>0||a.spin>0||a.knock>0||a.flat>0||!!a.block;
 function guarded(a){
- if(a.immune>0||a.roll>0||a.shield>0)return true;
+ if(a.spanMode||a.immune>0||a.roll>0||a.shield>0)return true;
 
  return false
 }
@@ -7948,6 +7954,10 @@ function advance(dt){
  let slip=cars.slice(1).some(a=>sameDeck(a,me)&&!a.orb&&a.d>me.d+3&&a.d<me.d+22&&abs(a.x-me.x)<.22);
  draft=clamp(draft+dt*(slip?1.3:-2),0,1);
  for(let a of cars){
+ if(a.spanMode&&!a.finish){
+  a.boost=max(0,a.boost-dt);a.cd-=dt;
+  sunsetWeave.crossBridge(a,elapsed,false);continue
+ }
  if(a.finish)continue;let local=a===me,player=local||!!duel,raw=local?direction():duel?.drivers[a.slot].input;if(!a.roll&&!a.ball&&!a.turbo&&!disabled(a))a.boost=max(0,a.boost-dt);if(!a.flight&&!a.orb&&!a.harborAir&&!a.portAir){a.air=max(0,a.air-dt);if(!a.air&&a.slam)rabbitLand(a)}if(a.ball&&disabled(a))a.ball=a.ricochet=0;if(a.stun>0||a.orb>0||a.ice>0||a.spin>0||a.flat>0)continue;a.bump=max(0,a.bump-dt);a.cd-=dt;
  let k=course===3?starTurn(a.d):clamp((Math.atan2(sin(routeAngle(a.d+7,a.low)-routeAngle(a.d-7,a.low)),cos(routeAngle(a.d+7,a.low)-routeAngle(a.d-7,a.low))))*3.85,-1,1);
  if(!player)rivalNitro(a,k);
@@ -8263,7 +8273,7 @@ function advance(dt){
  }
  if(a.d>=finishLine){a.peels=a.glide=a.chain=0;a.slam=false;a.finish=elapsed-(a.d-finishLine)/max(a.v,run/dt,.1);a.ball=a.ricochet=0;a.d=finishLine}
  }
- for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++){let a=cars[i],b=cars[j];if(a.ice||b.ice||a.stun||b.stun||a.orb||b.orb||!sameDeck(a,b)||a.finish||b.finish||a.air||b.air||a.flip||b.flip||a.spin||b.spin||a.flat||b.flat||a.block||b.block||abs(a.d-b.d)>3.4)continue;let dif=a.x-b.x,space=(a.id===1||b.id===1)?.328:.39;
+ for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++){let a=cars[i],b=cars[j];if(a.spanMode||b.spanMode||a.ghostTill>elapsed||b.ghostTill>elapsed||a.ice||b.ice||a.stun||b.stun||a.orb||b.orb||!sameDeck(a,b)||a.finish||b.finish||a.air||b.air||a.flip||b.flip||a.spin||b.spin||a.flat||b.flat||a.block||b.block||abs(a.d-b.d)>3.4)continue;let dif=a.x-b.x,space=(a.id===1||b.id===1)?.328:.39;
  if((a.ball||b.ball)&&abs(dif)<.43){
   const roller=a.ball?a:b,victim=a.ball?b:a;
   if(!disabled(roller)&&!victim.ball&&!(roller.struck&(1<<victim.id))){
@@ -9284,7 +9294,7 @@ function rushBall(a){
 }
 // Ease pitch over the ramp lip, including the connection between two jumps.
 function flightPitch(a){
- if(a.harborAir||a.portAir)return 0;
+ if(a.harborAir||a.portAir||a.spanMode)return 0;
  const g=a.flight;
  if(!g)return a.air>0?-.21*cos(PI*a.air/a.duration):0;
  if(g.sky)return skyCarAngle(a);
@@ -9298,7 +9308,7 @@ function auto3(a,show=false){
  const spin=show?(a.cue?.z||0)/(.44*height):-a.d/(.44*height);
  if(!show&&a.ball){rushBall(a);return}
  const air=show?0:sin(PI*a.air/a.duration);
- if(!show&&(a.air||a.flip||a.orb)){if(!a.harborAir&&!a.portAir&&!gapAt(a.d))contact(0,0,2.8,4.3)}else {contact(0,0,3.48*width,5.69*base);contact(0,0,2.82*width,5.44*base);
+ if(!show&&(a.air||a.flip||a.orb)){if(!a.harborAir&&!a.portAir&&!a.spanMode&&!gapAt(a.d))contact(0,0,2.8,4.3)}else {contact(0,0,3.48*width,5.69*base);contact(0,0,2.82*width,5.44*base);
  for(let j of [-1,1])for(let dir of [-1,1])if(air<.28)contact(j*1.005*width,dir*1.29*base,.83*width,1.15*height,.052);}
  if(a.stunt&&a.flight){
   group(0,lift(a)+1.14,0,0,a.flip?flipAngle(a):0,-a.stunt*TAU*ease((1-a.air-.08)/.83));group(0,-1.14,0)
@@ -10165,35 +10175,41 @@ function buildHarbourExchange(){
   return Object.assign(dockSpurs[i],{end:g.end+a,merge:g.end+b,len:b-a,side:i?-1:1,a,b})
  });
  const [quay,dock]=forks;
- // A straight run-out for the dive, a single banked turn, then a clear
- // sightline to the raised leaves. Keep the same network/finish stations.
- const approach=drawbridgeOn&&window.harbor.build([[0,0],[30,30*Math.tan(heading(g.end)),53,24,77,3],
-  [101,-18,108,-26,137,-27],[164,-27.93,210,-59,210,-9],[210,46,210,133,210,214],
-  [210,284,314,284,314,214],[314,174,314,137,314,105]]);
+ // The two decks double back on one another, travelling east and west
+ // along the same stretch of water. They never share a collision surface.
+ if(drawbridgeOn)Object.assign(quay,{a:738,b:893,len:155,end:g.end+738,merge:g.end+893});
+ const approach=drawbridgeOn&&window.harbor.build([[0,0],[22,22*Math.tan(heading(g.end)),40,-9,43,-29],[46,-49,22,-66,53,-93],[84,-120,115,-115,125,-96],[135,-77,109,-66,136,-46],[163,-26,210,-53,210,-9],[210,46,210,133,210,205],[210,275,314,275,314,205],[314,167,314,137,314,105]]);
+ const cliff=drawbridgeOn&&window.harbor.build([[0,0],[36,36*Math.tan(heading(g.end)),9,105,31,143],[45,167.19,52,188,70,188],[105,188,145,188,176,188],[204,188,222.4,168,222.4,134],[222.4,60,222.4,-38,222.4,-83],[222.4,-116,285,-101,285,-139],[285,-176,229,-163,229,-196],[229,-226,305,-229.676,371,-186],[425,-150.26,447,-74,427,-33],
+  [413,-4.3,sz-tz-24*cos(heading(g.merge)),tx-sx-24*sin(heading(g.merge)),sz-tz,tx-sx]]);
  const bypass=drawbridgeOn&&window.harbor.build([[314,105],[314,75,268,87,268,54],
   [268,31,292,36,292,13],[292,-10,268,-5,268,-28],[268,-58,314,-43,314,-71]]);
  const out=drawbridgeOn&&window.harbor.build([[314,-71],[314,-94,341,-98,357,-77],
   [381,-45.5,sz-tz-38*cos(heading(g.merge)),tx-sx-38*sin(heading(g.merge)),sz-tz,tx-sx]]);
  const port={
-  upper:drawbridgeOn?0:1,lift:[quay.end+26,quay.end+104],halfSpan:5.65,
-  fall:drawbridgeOn?[g.end+295,g.end+379]:[dock.end-136,dock.end-52],
-  shed:[dock.end+38,dock.merge-32],wide:10.6,narrow:4.35,drop:drawbridgeOn?40:36,
-  tube:[g.end+58,g.end+357],cross:g.end+406,call:quay.end-80,flat:quay.end-25
+  upper:1,lift:[quay.end+30,quay.end+64],halfSpan:3.4,
+  fall:drawbridgeOn?[g.end+192,g.end+276]:[dock.end-136,dock.end-52],
+  shed:[dock.end+38,dock.merge-32],wide:10.6,narrow:4.35,drop:drawbridgeOn?47:36,
+  tube:[g.end+58,g.end+357],cross:g.end+(drawbridgeOn?394:406),meet:[g.end+317,g.end+506],call:quay.end-80,flat:quay.end-25
  };
  const [hinge,toe]=port.fall;
  port.release=hinge-34;
- port.touch=hinge+56;
- 
- // Height above the shared datum. The vehicle goes off a horizontal lip,
- // accelerates vertically in free fall and touches the permanent lower apron.
+ port.lip=hinge+(drawbridgeOn?12:0);
+ port.touch=hinge+(drawbridgeOn?38:56);
+ // A short nose-down break leads to the bottom of the flood channel.
+ // First the deck tips down, then there is no deck, then it curves back up.
+ port.slope=s=>s<0?0:s<=12?-.045*s:s<=38?-.54-.94*(s-12)/26:
+    -1.48*(max(0,84-s)/46)**(1.48*46/17.5-1);
  const level=(i,t)=>{
   const finish=(ty-sy)*blend(t,862,endGap),z=g.end+t;
-  if(drawbridgeOn&&!i){
-   // Match position and slope at touchdown, easing the steep apron into level road.
+  // Clear the right-hand exit by a full storey, then descend toward the inlet.
+  if(drawbridgeOn&&!i)return finish-16*blend(t,16,169)+16*blend(t,894,endGap)+
+      (crossingOn?13.5*blend(t,415,461)*(1-blend(t,501,566)):0);
+  if(drawbridgeOn&&i){
    const q=z-hinge;
-   if(q<0)return 24*blend(t,18,239);
-   if(q<=56)return 24-32*(q/56)**2;
-   if(q<=84)return -16+8*((84-q)/28)**4;
+   if(q<0)return 31*blend(t,12,167);
+   if(q<=12)return 31-.0225*q*q;
+   if(q<=38)return 27.76-.54*(q-12)-.47/26*(q-12)**2;
+   if(q<=84)return -16+17.5*((84-q)/46)**(1.48*46/17.5);
    return finish-16*(1-blend(t,886,endGap))
   }
   if(!crossingOn){
@@ -10208,6 +10224,7 @@ function buildHarbourExchange(){
   return finish-13.5*(1-blend(t,849,endGap))
  };
  const middle=(i,t)=>{
+  if(drawbridgeOn&&(i&1))return cliff.at(cliff.d*t/endGap);
   if(drawbridgeOn&&!(i&1)){
    if(t<=quay.a)return approach.at(approach.d*t/quay.a);
    if(t>=quay.b)return out.at(out.d*(t-quay.b)/(endGap-quay.b));
@@ -10228,15 +10245,16 @@ function buildHarbourExchange(){
   // Both arms use the same normal on each shared row, including the exact
   // steering offsets at either side of the decision threshold.
   const yaw=!t?heading(g.end):t===endGap?heading(g.merge):
-   t===r.a||t===r.b?-PI/2:Math.atan2(q[1]-p[1],q[0]-p[0]);
+   r.enabled&&(t===r.a||t===r.b)?-PI/2:Math.atan2(q[1]-p[1],q[0]-p[0]);
   const entry=1-blend(t,0,23),exit=blend(t,endGap-32,endGap),edge=entry+exit;
   const inSpur=r.enabled&&t>=r.a&&t<=r.b,side=r.side*(direct?1:-1);
   const seam=inSpur?1-blend(min(t-r.a,r.b-t),0,23):0;
   const lean=crossingOn?(k?1:-1)*(entry-exit):0,base=lean*4.5+side*seam*halfLane;
   const spread=blend(t,12,43)*(1-blend(t,endGap-77,endGap-36))*(r.enabled?blend(min(abs(t-r.a),abs(t-r.b)),0,42):1);
-  const main=mix(half,k?port.wide:drawbridgeOn?mix(port.wide,5.9,blend(t,380,418)):port.narrow,spread);
+  const broad=drawbridgeOn?(k?mix(port.wide,5.9,blend(t,278,334)*(1-blend(t,518,575))):5.7):k?port.wide:port.narrow;
+  const main=mix(half,broad,spread);
   const w=inSpur?mix(direct?(k?5.15:port.halfSpan):k?6.35:4.21,halfLane,seam):mix(main,crossingOn?4.5:9,edge);
-  const width=mix(mix(w-2.3,crossingOn?3.275:6.55,edge),2.2,seam);
+  const width=mix(mix(w-(i===2?1.87:2.3),crossingOn?3.275:6.55,edge),2.2,seam);
   const bias=-lean*1.225-side*seam*1.15;
   return [sx+e+base*cos(yaw),sy+level(k,t),sz-n+base*sin(yaw),yaw,w,width,bias]
  };
@@ -10250,7 +10268,7 @@ function buildHarbourExchange(){
    if(t){
     const a=row[t-1];
     const center=(p,j)=>p[j]+p[6]*(j?sin:cos)(p[3]);
-    const free=(drawbridgeOn||crossingOn)&&(i&1)===port.upper&&t+g.end>hinge&&t+g.end<=port.touch;
+    const free=(drawbridgeOn||crossingOn)&&(i&1)===port.upper&&t+g.end>port.lip&&t+g.end<=port.touch;
    ds[t-1]=Math.hypot(center(v,0)-center(a,0),free?0:v[1]-a[1],center(v,2)-center(a,2));
    }
   }
@@ -10302,7 +10320,7 @@ function buildHarbourExchange(){
  port.contact=port.cargo-6;
  const cargo=time=>1.95*sin(time*1.28);
  const clearSide=a=>cargo(elapsed+max(0,port.cargo-a.d)*metres[3][port.cargo-g.end]/max(23,a.v))>0?-1:1;
- const turns=drawbridgeOn?[[52,89,-1],[129,192,1],[431,547,-1],[668,696,-1],[705,729,1],[751,794,-1],[818,847,1],[894,920,1]]:
+ const turns=drawbridgeOn?[[24,59,-1],[82,156,1],[179,219,-1],[240,298,1],[518,632,-1],[745,765,-1],[772,797,1],[804,827,-1],[844,875,1],[897,934,1]]:
   [[31,65,-1],[84,142,1],[161,185,-1],[199,253,1],[290,333,-1],[376,431,1],[478,503,-1],[582,606,-1],[903,942,1]];
  function pressure(a){
   const t=a.d-g.end;
@@ -10314,22 +10332,23 @@ function buildHarbourExchange(){
  function drive(a,old,x,local){
   if(a.d<g.end||old>=g.merge)return;
   const i=lowIndex(a.low)&1,r=forks[i];
-  if(drawbridgeOn&&me.d>port.call-92&&me.d<quay.end&&old<port.flat){
-   // Use the leading axle for both the visual and the lock sound. Never
-   // play a second closing cue when the remaining drivers follow.
-   if(old<port.call&&a.d>=port.call&&!cars.some(b=>b!==a&&b.d>=port.call)){
-    tone(154,.42,'triangle',.064,143);tone(205,.44,'sine',.058,194)
+  if(drawbridgeOn&&!i&&old<port.call&&a.d>=port.call){
+   const now=elapsed-(a.d-port.call)*metres[0][floor(port.call-g.end)]/max(a.v,1);
+   const triggered=triggerTime();
+   if(!triggered||now-triggered>8&&!cars.some(b=>b.spanMode||b.low===quay&&b.d<port.lift[1])){
+    a.portGate=max(.0001,now);
+    if(me.low!==g&&abs(me.d-port.call)<105){tone(154,.42,'triangle',.064,143);tone(205,.44,'sine',.058,194)}
    }
-   if(a.d>=port.flat&&!cars.some(b=>b!==a&&b.d>=port.flat)){
-    tone(106,.17,'triangle',.09,49);tone(445,.24,'sine',.051,670,.08)
-   }
+  }
+  if(local&&drawbridgeOn&&!i&&old<port.flat&&a.d>=port.flat&&machinery(me).lift>.96){
+   tone(106,.17,'triangle',.09,49);tone(445,.24,'sine',.051,670,.08)
   }
   if((drawbridgeOn||crossingOn)&&i===port.upper&&a.d>=port.release){
    if(local&&old<port.release){tone(210,.47,'triangle',.136,39);tone(89,.53,'sine',.15,33,.09)}
-   if(a.d>=hinge&&a.d<port.touch){
-    if(old<hinge&&local){tone(116,.19,'triangle',.097,33);tone(430,.56,'sine',.027,98,.07)}
+   if(a.d>=port.lip&&a.d<port.touch){
+    if(old<port.lip&&local){tone(116,.19,'triangle',.097,33);tone(430,.56,'sine',.027,98,.07)}
     if(a.portAir||!a.air&&!a.slam&&!a.knock){
-     a.portAir=1;a.duration=1;a.air=max(.005,(port.touch-a.d)/56);
+     a.portAir=1;a.duration=1;a.air=max(.005,(port.touch-a.d)/(port.touch-port.lip));
     }
    }
    if(old<port.touch&&a.d>=port.touch){
@@ -10345,13 +10364,23 @@ function buildHarbourExchange(){
   if(old<r.end&&a.d>=r.end){
    const key=mix(x,a.x,(r.end-old)/(a.d-old))*r.side>0;
    a.low=key?r:i&&crossingOn?g:null;
+   if(r===quay)a.smallCut=key;
    a.x=clamp(2*a.x-r.side*(key?1:-1),-1,1);a.vx*=.5;
    if(local){
     say(key?(i?'仓门开启 · 直穿仓库':'小桥捷径 · 直行'):(i?'绕行外码头':'滨水 S 弯'),1.05);chime(key?9:4);
     if(key)tone(228,.39,'triangle',.067,74)
    }
   }
-  if(local&&a.low===quay)for(const joint of port.lift)if(old<joint&&a.d>=joint)tone(135,.145,'triangle',.087,36);
+  if(a.low===quay&&old<port.lift[0]&&a.d>=port.lift[0]){
+   a.spanStart=elapsed-(a.d-port.lift[0])*spanScale/max(1,a.v);
+   const state=bridgeAt(a.spanStart);
+   // Commit once, on entry. A subsequent change of angle cannot revoke a jump.
+   a.spanMode=state.closed?3:state.rising?2:1;
+   a.air=a.slam=a.knock=a.vx=a.push=a.stunt=0;
+   a.v=max(24,a.v);
+   if(local)tone(135,.145,'triangle',.087,36);
+   crossBridge(a,elapsed,false)
+  }
   if(i&&a.low===dock&&old<port.contact&&a.d>=port.contact){
    const u=(port.contact-old)/(a.d-old),pos=mix(x,a.x,u)*2.85;
    const hit=abs(pos-cargo(elapsed-(a.d-port.cargo)/max(10,a.v)*metres[3][port.cargo-g.end]))<2.37;
@@ -10366,29 +10395,90 @@ function buildHarbourExchange(){
  function ai(a,turn){
   const z=a.d,k=lowIndex(a.low)&1,r=forks[k];
   let target=turn*.24;
-  if(z<g.end&&crossingOn)target=a.slot%2?.49:-.49;
-  else if(r.enabled&&z>=r.end-62&&z<r.end)target=r.side*(readsLine(a,r.end)&&!a.shock?.54:-.5);
+  if(z<g.end&&crossingOn)target=(cars.indexOf(a)%2?.49:-.49);
+  else if(r.enabled&&z>=r.end-62&&z<r.end){
+   const arrival=elapsed+(port.lift[0]-z)*spanScale/max(22,a.v);
+   const clear=r!==quay||!bridgeAt(arrival+.08).closed;
+   target=r.side*(clear&&readsLine(a,r.end)&&!a.shock?.54:-.5)
+  }
   else if(a.low===dock&&z<port.cargo+4)target=clearSide(a)*(readsLine(a,port.cargo)?.89:.51);
   else if(z>=r.end&&z<r.merge&&a.low===r)target=0;
   else if(abs(pressure(a))>.28)return Math.sign(pressure(a))*(readsLine(a,Math.floor(z/41))?.91:.59);
   return clamp((target-a.x)*4.2,-1,1)
  }
- // One crossing per point-to-point race. The first approaching car trips
- // the signal, then the bridge stays down through the last car and the merge.
+ // Network time stops on pause. Only the low approach starts this shared cycle.
+ // Store it with its triggering car so restarts and remote views use the same clock.
+ const [lip,landing]=port.lift,spanScale=176/quay.len,leaf=(landing-lip)*spanScale*.5;
+ function triggerTime(){
+  let start=0;
+  for(const b of cars)start=max(start,b.portGate||0);
+  return start
+ }
+ function bridgeAt(time){
+  const start=triggerTime(),age=start?time-start:-1;
+  const rising=age>2.54;
+  const raised=rising?blend(age,2.54,6.94):1-blend(age,0,1.27);
+  return {age,rising,raised,lift:1-raised,closed:raised>=.5-1e-9,angle:raised*1.21}
+ }
  function machinery(observer){
-  let lead=observer.d;
-  if(drawbridgeOn&&lead<port.flat)for(const a of cars)lead=max(lead,a.d);
-  return {lift:drawbridgeOn?blend(lead,port.call,port.flat):0,door:warehouseOn?blend(observer.d,dock.end-23,port.shed[0]-9):0}
+  return {...bridgeAt(elapsed),door:warehouseOn?blend(observer.d,dock.end-23,port.shed[0]-9):0}
+ }
+ function crossBridge(a,now,preview){
+  // Ride the actual moving leaf to its tip, including its horizontal shortening.
+  const age=max(0,now-a.spanStart),v=a.v,ramp=leaf/v,flight=age-ramp;
+  const state=bridgeAt(now),tip=bridgeAt(a.spanStart+ramp),local=a===me&&!preview;
+  const x0=leaf*cos(tip.angle),y0=leaf*sin(tip.angle),miss=a.spanMode===3;
+  let x=0,y=0,pitch=0;
+  if(flight<0){
+   x=age*v*cos(state.angle);y=age*v*sin(state.angle);pitch=state.angle*ease(age/.15);
+   if(!miss&&state.rising&&state.raised>0)a.spanMode=2
+  }else if(miss){
+   // Run out of bridge, pitch into the open channel and sink below the water.
+   const p=clamp(flight/1.13,0,1);
+   x=mix(x0,leaf,1-(1-p)**4);
+   y=y0+6*p-(y0+16)*p*p;
+   if(local&&y< -4.61&&a.spanY>=-4.61){tone(123,.24,'triangle',.096,39);tone(405,.14,'sine',.035,96,.055)}
+   pitch=mix(tip.angle,-1.18,ease(p*1.75));
+   if(flight>=1.38&&!preview){
+    Object.assign(a,{spanMode:0,spanTilt:0,spanY:0,air:0,low:null,d:quay.end-17,x:-.44,v:16,vx:0,
+      immune:1.55,ghostTill:now+1.55,boost:0,land:.2,smallCut:false,block:null,slipYaw:0});
+    // Another attempt requests a new cycle, but never move a leaf beneath a falling driver.
+    if(!cars.some(b=>b!==a&&(b.spanMode||b.low===quay&&b.d<lip)))a.portGate=now;
+    if(local){wheelVal=0;draft=0;say('已复活 · 左侧弯道可通行',1.42);chime(5)}
+    return
+   }
+  }else if(tip.rising&&tip.raised>0){
+   const reach=2*leaf+9-x0,u=clamp(flight*v/reach,0,1);
+   const kick=reach*(.44+.66*Math.tan(tip.angle))+y0;
+   x=x0+reach*u;y=(1-u)*(y0+kick*u);
+   pitch=mix(tip.angle,Math.atan((kick*(1-2*u)-y0)/reach),ease(u*5))*(1-ease((u-.67)/.33));
+   if(a.spanMode!==2)a.spanMode=2;
+   if(a.air===0&&local){tone(265,.28,'sine',.069,775);say('借坡飞过！',.77)}
+   a.air=max(.001,1-u);a.duration=1
+  }else{
+   // Already beyond the hinge at the start of raising. Follow the far leaf down.
+   x=age*v;y=max(0,2*leaf-x)*Math.tan(state.angle);
+   pitch=-state.angle
+  }
+  a.d=lip+x/spanScale;a.spanY=y;a.spanTilt=pitch;
+  if(!miss&&x>=2*leaf+(tip.rising&&tip.raised>0?9:0)-1e-6&&!preview){
+   if(local)tone(163,.19,'triangle',.102,42);
+   a.land=a.spanMode===2?.31:.1;
+   a.air=a.spanMode=a.spanY=a.spanTilt=0
+  }
  }
  function hint(d){
   const k=lowIndex(me.low)&1,r=forks[k];
-  if(d<g.end)return crossingOn?'◀ 海底隧道  /  高桥飞降 ▶':'';
+  if(d<g.end)return crossingOn?(drawbridgeOn?'◀ 沿岸小桥  /  断桥俯冲 ▶':'◀ 海底隧道  /  高桥飞降 ▶'):'';
   if(d>g.merge-64)return crossingOn?'双轨汇合 · 注意旁车':'';
   if(!crossingOn&&d>=r.merge)return d<r.merge+52?'合流 · 抢内线':'';
+  if(drawbridgeOn&&crossingOn&&d>port.meet[0]-12&&d<port.meet[1]-35&&
+     cars.some(a=>a!==me&&(a.low===g)!==!!k&&a.d>port.meet[0]-30&&d+a.d<2*port.cross+8))return '左侧对向来车';
   if(k){
    if(crossingOn){
     if(d<hinge-79)return '跨海主桥 · 长弧超车';
-    if(d<hinge)return '前方断桥 · 稳住方向';
+    if(d<hinge)return drawbridgeOn?'陡降入弯 · 看准下层':'前方断桥 · 稳住方向';
+    if(drawbridgeOn&&d>=port.touch&&d<toe+43)return '贴水左切 · 进入对向段';
     if(d<port.touch||!warehouseOn)return ''
    }
    if(d<r.end)return '◀ 左穿吊装仓  /  右绕码头';
@@ -10399,18 +10489,20 @@ function buildHarbourExchange(){
    }
    return '驶离码头 · 上坡回主路'
   }
-  if(crossingOn)return d<port.tube[0]?'内港 · 下潜入海':d<port.tube[1]?'海底隧道 · 贴弯反打':'';
-  if(d<hinge-96)return '跨港高桥';
-  if(d<hinge)return '前方断桥 · 稳住方向';
-  if(d<toe+18)return '';
-  if(d<r.end-118)return '沿岸左弯';
+  if(submerged)return d<port.tube[0]?'内港 · 下潜入海':d<port.tube[1]?'海底隧道 · 贴弯反打':'';
+  if(d<r.end-118)return d<g.end+300?'沿水连弯':d>g.end+515?'沿岸左弯 · 准备抢桥':'';
   if(d<r.end){
-   const m=machinery(me).lift;
-   return m>=1?'◀ 滨水 S 弯  /  小桥已通 ▶':m>0?'小桥正在放下 · 靠右走捷径 ▶':'◀ 滨水 S 弯  /  小桥捷径 ▶'
+   const m=machinery(me),arrival=elapsed+(lip-d)*spanScale/max(22,me.v);
+   if(me.ghostTill>elapsed)return '复活保护 · 左走滨水弯道';
+   if(m.rising&&m.closed)return '小桥关闭 · 靠左绕行';
+   if(m.age>=0&&bridgeAt(arrival).closed&&arrival-elapsed<2.9)return '小桥将关闭 · 左绕弯道';
+   return m.rising?'小桥抬起 · 还能飞越':m.lift>=1?'◀ 滨水 S 弯  /  小桥已通 ▶':m.lift>0?'小桥正在放下 · 靠右走捷径 ▶':'◀ 滨水 S 弯  /  小桥捷径 ▶'
   }
-  return me.low===r?'小桥捷径 · 保持直行':'滨水 S 弯 · 左右反打'
+  if(me.low!==r)return '滨水 S 弯 · 左右反打';
+  if(d>landing+8)return '驶离小桥 · 准备并线';
+  return machinery(me).closed?'小桥已关闭':machinery(me).rising?'小桥抬起 · 借坡飞越':'小桥捷径 · 保持直行'
  }
- Object.assign(g,{rows,metres,sample,angle,width,forks,drive,ai,hint,index,port,machinery,bridgeView,pressure,cargo,clearSide});
+ Object.assign(g,{rows,metres,sample,angle,width,forks,drive,ai,hint,index,port,machinery,bridgeAt,crossBridge,bridgeView,pressure,cargo,clearSide});
 }
 
 // Port set assembled in world space against the same lane samples as the chassis.
@@ -10708,7 +10800,7 @@ function buildExchangeScenery(){
   const lake=(l,r,b,t)=>quad(coast(l,b),coast(r,b),coast(r,t),coast(l,t),'#327f97');
   lake(-543,-128,-342,792);lake(64,543,-342,792);lake(-128,64,-342,0);lake(-128,64,224,792);
   const dryCell=(x,z)=>{
-   if(!crossingOn)return false;
+   if(!submerged)return false;
    for(let j=96;j<354;j+=4){
     const p=g.rows[0][j];
     if((x+x0-p[0])**2+(z-z0+p[2])**2<12**2)return true
@@ -10731,7 +10823,8 @@ function buildExchangeScenery(){
    const r=dockSpurs[i&1],from=i>=2?r.end:g.end,to=i>=2?r.merge:g.merge;
    for(let z=from+27;z<to-18;z+=23){
     const t=z-g.end;
-    if(crossingOn&&i===0&&z>g.port.tube[0]-7&&z<g.port.tube[1]+9||
+    if(drawbridgeOn&&crossingOn&&i===0&&t>447&&t<509)continue;
+    if(submerged&&i===0&&z>g.port.tube[0]-7&&z<g.port.tube[1]+9||
        (crossingOn||drawbridgeOn)&&i===g.port.upper&&z>hinge-14&&z<toe+11||
        i===2&&z>lip-6&&z<catchZ+6||i===3||r.enabled&&i<2&&(abs(z-r.end)<27||abs(z-r.merge)<27))continue;
     const yaw=g.angle(z,i),[x,y,v]=g.sample(z,i,0,0);
@@ -10739,6 +10832,7 @@ function buildExchangeScenery(){
      block([x,sea,v],2.56,y-sea-1,2.56,navy,yaw);
      block([x,y-2.44,v],g.rows[i][t][4]*1.84,1.32,2.5,steel,yaw)
     }
+    if(drawbridgeOn&&i<2&&t>265&&t<555)continue;
     if(i===0&&r.enabled&&z>r.end-73&&z<r.end)continue;
     const turn=g.angle(z+10,i)-g.angle(z-8,i),a=Math.atan2(sin(turn),cos(turn));
     const side=a>0?-1:1,col=i===0?ice:gold;
@@ -10794,7 +10888,7 @@ function buildExchangeScenery(){
   };
   // A submerged arcade. The outside water surface has a channel cut out
   // around the glass tube so it cannot pass through the driver's eyeline.
-  if(crossingOn){
+  if(submerged){
   const [wet,dry]=g.port.tube;
   const arch=(s,u,r=7.85)=>{
    const p=local(s,0);return p(r*cos(PI*u/12),1.28+r*sin(PI*u/12))
@@ -10856,24 +10950,44 @@ function buildExchangeScenery(){
   }
   }
   if(drawbridgeOn||crossingOn){
-  // There is no deck from the lip to the striped receiving ramp.
-  for(let z=g.port.touch-7;z<toe;z++){
+  // The upper deck curls over the crest before the break. A steep
+  // open flood channel catches the car on the matching downward tangent.
+  if(drawbridgeOn&&crossingOn){
+   for(let t=447;t<508;t++){
+    const p=local(g.end+t,0),q=local(g.end+t+1,0);
+    quad(p(-5.7,-.82),p(5.7,-.82),q(5.7,-.82),q(-5.7,-.82),navy);
+    for(const s of [-5.7,5.7]){
+     quad(p(s,-.9),q(s,-.9),q(s,0),p(s,0),t%6<3?teal:navy);
+     quad(p(s,-.28),q(s,-.28),q(s,-.12),p(s,-.12),ice)
+    }
+   }
+  }
+  for(let z=drawbridgeOn?hinge:g.port.touch-7;z<toe;z++){
+   if(drawbridgeOn&&z>=g.port.lip&&z<g.port.touch)continue;
    const pt=(u,h,t)=>{
+    if(drawbridgeOn)return local(t,g.port.upper)(u,h);
     const d=max(g.port.touch,t),v=local(d,g.port.upper);
     return v(u,h,min(t-g.port.touch,0)*1.072)
    };
    const lane=(l,r,h,col)=>quad(pt(l,h,z),pt(r,h,z),pt(r,h,z+1),pt(l,h,z+1),col);
-   lane(-wide,wide,0,z<g.port.touch?'#323249':'#564458');
+   lane(-wide,wide,0,z<g.port.touch?'#513a46':'#564458');
    lane(-wide,wide,-1.33,steel);
-   if(z<g.port.touch)lane(-wide,wide,.034,z%2?'#fff9bc':'#f08d22');
+   if(!drawbridgeOn&&z<g.port.touch||drawbridgeOn&&z===g.port.lip-1)lane(-wide,wide,.034,'#ffad24');
    for(const s of [-1,1]){
     const x=wide*s;
     quad(pt(x,-1.33,z),pt(x,-1.33,z+1),pt(x,.8,z+1),pt(x,.8,z),z%6<3?red:ivory);
     lane(x,x-s*.54,.8,orange);lane(s*9.31,s*9.56,.041,ivory);
-    if(mod(z,8)<5)lane(s*2.6,s*2.77,.038,ivory)
+    if(mod(z,8)<5)lane(s*2.6,s*2.77,.038,ivory);
+    if(drawbridgeOn&&z>=g.port.touch){
+     const wall=t=>1+7.5*(1-ease((t-g.port.touch-8)/(toe-g.port.touch-8)));
+     const a=wall(z),b=wall(z+1),inner=x-s*.27;
+     quad(pt(x,.65,z),pt(x,.65,z+1),pt(x,b,z+1),pt(x,a,z),z%6===0?'#21607e':'#153852');
+     quad(pt(inner,a-.29,z),pt(inner,b-.29,z+1),pt(inner,b,z+1),pt(inner,a,z),ice);
+     if(z%5===0)quad(pt(inner,1,z),pt(inner,1,z+1),pt(inner,b,z+1),pt(inner,a,z),gold)
+    }
    }
   }
-  if(crossingOn)forkSign(g.end-21,-1,9.35,'海底隧道','高桥飞降',ice,gold);
+  if(crossingOn)forkSign(g.end-21,-1,9.35,drawbridgeOn?'沿岸小桥':'海底隧道',drawbridgeOn?'断桥俯冲':'高桥飞降',ice,gold);
   }
   if(drawbridgeOn){
   // The small bridge runs straight over the inlet, cutting the S bends.
@@ -10896,9 +11010,9 @@ function buildExchangeScenery(){
   }
   forkSign(quay.end-119,0,7.15,'滨水连弯','小桥捷径',ice,gold);
   }
-  if(drawbridgeOn||crossingOn){
+  if(crossingOn){
   // Keep towers and cables behind the fixed lip. No collapsing span.
-  const upper=g.port.upper,towers=[g.end+62,g.end+176,hinge-(crossingOn?46:5)];
+  const upper=g.port.upper,towers=drawbridgeOn?[g.end+56,g.end+121,hinge-5]:[g.end+62,g.end+176,hinge-46];
   for(const z of towers){
    const p=local(z,upper),yaw=g.angle(z,upper);
    const r=wide+1.35,H=z===towers[2]?37:31;
@@ -10920,7 +11034,7 @@ function buildExchangeScenery(){
    }
   }
   label(towers[0],upper,0,13.7,16.2,4.13,'跨海高桥',gold,0,-1.72);
-  label(towers[2],upper,0,13.7,15.4,4.1,'断桥飞降','#ff9b26',0,-1.72);
+  label(towers[2],upper,0,13.7,15.4,4.1,drawbridgeOn?'断桥俯冲':'断桥飞降','#ff9b26',0,-1.72);
   for(let j=0;j<towers.length-1;j++)for(const s of [-1,1]){
    const a=towers[j],b=towers[j+1],n=Math.ceil((b-a)/5.8);
    let prev;
@@ -10937,7 +11051,7 @@ function buildExchangeScenery(){
    }
   }
   const edge=local(hinge,upper),az=g.angle(hinge,upper);
-  for(let j=-9;j<=9;j++)block(edge(j,.016,-.61),.99,.047,1.2,j%2?ink:gold,az);
+  if(!drawbridgeOn)for(let j=-9;j<=9;j++)block(edge(j,.016,-.61),.99,.047,1.2,j%2?ink:gold,az);
   for(const s of [-1,1]){
    const p=local(g.port.touch,upper);
    block(p(s*(wide+.42),-1.35),1.49,6.58,1.5,steel,az);
@@ -11001,9 +11115,10 @@ function buildExchangeScenery(){
   forkSign(toe+23,1,9.99,'穿仓库','绕码头',gold,ice);
   }
   // Low quay walls, brass mooring posts, ring buoys and a docked tug.
-  if(portLane(0))for(let z=(drawbridgeOn?toe+9:g.port.tube[1]+6);z<quay.end-35;z+=16){
+  if(portLane(0))for(let z=(drawbridgeOn?g.end+64:g.port.tube[1]+6);z<quay.end-35;z+=16){
    const a=g.angle(z,0),p=local(z,0),s=sin(a)>.4?1:-1;
    for(const side of [-1,1]){
+    if(drawbridgeOn&&side<0&&z-g.end>270&&z-g.end<563)continue;
     const x=(g.rows[0][z-g.end][4]+.6)*side;
     block(p(x,-1),.52,2.54,.55,teal,a);
     block(p(x,1.55),.67,.24,.67,ivory,a);
@@ -11053,14 +11168,14 @@ function drawPortExchange(d){
  const g=sunsetWeave,t=d-g.end;
  if(t<-266||t>g.len+78)return;
  const {fall:[hinge,toe],lift:[lip,catchZ],shed:[door],wide}=g.port;
- const {lift,door:shutter}=g.machinery(me);
+ const {lift,door:shutter,angle,closed,rising}=g.machinery(me);
  const amber='#ffba37',steel='#233451',pale='#fff4cc',red='#ff4324',ice='#47fff4';
  // Two full-width leaves pivot upwards at their abutments. The striped
  // underside, profile lights and road surface move together as rigid spans.
  if(drawbridgeOn&&t>370&&d<catchZ+165){
   const p=g.sample(lip,2,0,0),q=g.sample(catchZ,2,0,0);
   const len=Math.hypot(q[0]-p[0],q[2]-p[2]),leaf=len*.5;
-  const signal=lift>=.999?ice:amber,w=g.port.halfSpan;
+  const signal=rising&&closed?red:rising?amber:lift>.995?ice:amber,w=g.port.halfSpan;
   group(...p,-g.angle(lip,2));
   box('#148498',0,-4.98,-len/2,57,.24,len+.5);
   for(let j=0;j<39;j++){
@@ -11068,7 +11183,7 @@ function drawPortExchange(d){
    box(j%3?'#4ec3c0':'#a7f8eb',x,-4.81,-mod(j*5.15,len),1.31+(j%7)*.44,.048,.13)
   }
   for(const far of [0,1]){
-   group(0,0,-far*len,far*PI,(1-lift)*1.29);
+   group(0,0,-far*len,far*PI,angle);
    box(steel,0,-.62,-leaf/2,w*2,1.24,leaf);
    box('#754027',0,-.073,-leaf/2,w*2-.68,.16,leaf);
    for(const s of [-1,1]){
@@ -11079,13 +11194,14 @@ function drawPortExchange(d){
     lit(amber,s*(w-.61),-1.86,-leaf/2,.38,.12,leaf);
     for(let j=0;j<5;j++){
      const z=-(.5+j)*leaf/5;
-     lit(j%2?pale:amber,s*2.14,-1.39,z,5.23,.33,1.43,0,-s*.46);
-     lit(amber,s*1.42,.034,z,3.45,.047,.64,0,(far?1:-1)*s*.46)
+     lit(j%2?pale:amber,s*w*.397,-1.39,z,w*.92,.33,1.16,0,-s*.46);
+     lit(signal,s*w*.302,.034,z,w*.69,.047,.48,0,(far?1:-1)*s*.46)
     }
    }
-   for(let j=-4;j<=4;j++){
-    lit(j%2?red:pale,j*1.21,-1.56,-leaf+1,1.21,.62,2);
-    lit(j%2?red:pale,j*1.21,.03,-leaf+1,1.21,.08,1.87)
+   for(let j=-3;j<=3;j++){
+    const u=2*w/7;
+    lit(j%2?red:pale,j*u,-1.56,-leaf+.72,u,.62,1.44);
+    lit(j%2?red:pale,j*u,.03,-leaf+.72,u,.08,1.37)
    }
    lit(signal,0,-.63,-leaf+.17,2*w-.24,.52,.37);
    pop()
@@ -11110,6 +11226,15 @@ function drawPortExchange(d){
   box(steel,0,8.6,7,.2,3.48,.2);lit(amber,0,10.3,7,.46,.48,.46);
   pop();
   for(const s of [-1,1])lit(signal,s*(w+1.61),12,1.1,1.44,1.41,.63);
+  // Red lights mark half travel. A short splash at water contact identifies the miss.
+  for(const a of cars)if(a.spanMode===3&&a.spanY<0){
+   const age=elapsed-a.spanStart-leaf/max(a.v,1)-.89;
+   if(age>0)for(let j=0;j<42;j++){
+    const t=age*(1.12+.15*(j%4)),rad=.25+(4.8+j%6)*t,b=j*2.4;
+    const w=.067+.041*(j%4);
+    put(gem,j%3?'#d7ffff':'#75e5f8',a.x*1.1+cos(b)*rad,-4.7+(8+j%14)*t*(1-t),-leaf+sin(b)*rad,w,w*(2+j%3),w,.54*cos(b),b,.63*sin(b))
+   }
+  }
   pop()
  }
  // The moving crate is drawn at the same lateral offset as its hit test.
@@ -11154,13 +11279,23 @@ function drawPortExchange(d){
  }
  pop();
  }
- if((drawbridgeOn||crossingOn)&&d>hinge-195&&d<toe+54){
+ if(crossingOn&&d>hinge-195&&d<toe+54){
   group(...g.sample(hinge,g.port.upper,0,0),-g.angle(hinge,g.port.upper));
   for(const s of [-1,1]){
    for(let k=0;k<3;k++)lit(amber,s*1.07,10.49-k*1.05,4.15,2.59,.39,.22,0,0,s*.54);
    for(let j=0;j<5;j++)lit(amber,s*(wide-.7),1.14,j*3.51,.55,.69,.65)
   }
-  pop()
+  pop();
+  if(drawbridgeOn&&onDive(me)&&d>g.port.touch+22&&d<toe+45){
+   const fade=ease((d-g.port.touch-22)/18)*ease((toe+45-d)/28);
+   for(const side of [-1,1])for(let k=0;k<31;k++){
+    const f=mod(k*.618+elapsed*(1.43+.15*(k%5)),1),x=side*(8.1-1.03*f+k%4*.19);
+    const z=d+9-18*f;
+    const pt=g.sample(z,1,x,fade*(.41+f*(1-f)*(2+k%5)),false);
+    const w=(.027+.013*(k%4))*fade;
+    put(gem,k%4?'#ccfcff':'#69dbe5',...pt,w,w*1.35,w*(4+k%3),.45-f,g.angle(z,1))
+   }
+  }
  }
 }
 
@@ -11260,7 +11395,7 @@ function branchSeam(z,g){return 1-ease(min(z-g.end,g.merge-z)/26)}
 function racerPoint(z,l,y,a){
  const g=splitAt(z);
  if(!g||a.flight)return loc(z,l,y);
- if(g.weave)return g.sample(z,a.low,l,y,true);
+ if(g.weave)return g.sample(z,a.low,l,y+(a.spanY||0),true);
  if(g.cut){
   const [bias,range]=cutOffset(z,g,a.low);
   return cutPoint(z,g,a.low,bias+l*range/6.55,y)
@@ -11329,9 +11464,10 @@ function routeAnchor(z,l,y,a,yaw=0){
   const s=z-sunsetWeave.port.fall[0];
   if(s>=-6&&s<98){
    const dive=clamp(s/56,0,1),land=clamp((s-56)/28,0,1);
-   grade=drawbridgeOn?-1.02*dive*(1-land)**3:mix(-1.03*dive,-.266*(1-land),ease((s-49)/16))
+   grade=drawbridgeOn?sunsetWeave.port.slope(s)/1.138:mix(-1.03*dive,-.266*(1-land),ease((s-49)/16))
   }
  }
+ if(a.spanMode)grade=Math.tan(a.spanTilt);
  group(...q,-(course===2?roadHeading(z,a):routeAngle(z,a.low)),Math.atan(grade));
  if(yaw)stack[level].multiply(yawOnSlope.makeRotationY(yaw))
 }
@@ -11560,7 +11696,7 @@ function prepareRoad(){
  }
  }
  if(spur){
-  if((branch===1||drawbridgeOn&&branch===0&&z<=fork.port.fall[1]+20)&&z>fork.end+35&&(!spur.enabled||z<spur.end-68||z>spur.merge+38&&z<fork.merge-65)&&mod(z,9)<5){
+  if(branch===1&&z>fork.end+35&&(!spur.enabled||z<spur.end-68||z>spur.merge+38&&z<fork.merge-65)&&mod(z,9)<5){
    for(const j of [-1,1])strip(j*2.33-.093,j*2.33+.093,'#fff5de',.027)
   }
   if(branch===3&&z>=fork.port.shed[0]&&z<fork.port.shed[1]){
@@ -13733,7 +13869,7 @@ function holdChassis(a,grid,sweep){
  const plunge=portSet&&onDive(a)?a.d-portSet.fall[0]:-200;
  const falling=ease((plunge+46)/33)*(1-ease((plunge+15)/31));
  const airborne=ease((plunge+12)/34)*(1-ease((plunge-34)/30));
- const passing=crossingOn&&portSet&&!a.low?ease((a.d-portSet.cross+45)/26)*ease((portSet.cross+17-a.d)/23):0;
+ const passing=submerged&&portSet&&!a.low?ease((a.d-portSet.cross+45)/26)*ease((portSet.cross+17-a.d)/23):0;
  const crossing=portSet?sunsetWeave.bridgeView(a):0;
  const target=baseline+crossing*.16+falling*.081-airborne*.112+passing*.191+(course===2&&window.harbor?.openView(a.d)||0)*.106+fly*(course===1?.023:.036)+(tall?.022:0)+(1-model.height)*.043+(inBay()?.029*(1-ease((a.d-16)/29)):0);
  const dy=(1-chasePoint.y)*.5-target;
@@ -13765,7 +13901,7 @@ function seatCamera(d){
  const bank=a.stunt?.14*sin(TAU*a.air)*a.stunt:0;
  const bridgeS=course===2&&onDive(a)?d-sunsetWeave.port.fall[0]:-200;
  const free=ease((bridgeS+13)/19)*ease((69-bridgeS)/21);
- const over=crossingOn&&course===2&&!a.low?ease((d-sunsetWeave.port.cross+58)/26)*ease((sunsetWeave.port.cross+7-d)/26):0;
+ const over=submerged&&course===2&&!a.low?ease((d-sunsetWeave.port.cross+58)/26)*ease((sunsetWeave.port.cross+7-d)/26):0;
  const impact=bridgeS>56&&bridgeS<71?-.15*sin((bridgeS-56)*.54)*Math.exp(-(bridgeS-56)*.17):0;
  group(0,impact,0,0,pitch-.094*free+.175*over,bank+(a.load||0)*.36);
  cabMatrix.copy(stack[level]);pop();pop();
@@ -13773,7 +13909,7 @@ function seatCamera(d){
  cam.position.set(0,y,.39).applyMatrix4(cabMatrix);
  cam.up.set(0,1,0).transformDirection(cabMatrix);
  // Use one fixed horizon for the whole star course, including vertical entries.
- cam.lookAt(povEye.set(-sway*.5+(course===2?clamp(switchYaw(d+10)-switchYaw(d),-.43,.43)*4.1:course===3?orbitLook(d,7)*1.19:0),y-(course===3?.42:1.27),-10).applyMatrix4(cabMatrix));
+ cam.lookAt(povEye.set(-sway*.5-(crossingOn&&drawbridgeOn&&course===2?1.65*ease((d-sunsetWeave.end-310)/44)*ease((sunsetWeave.end+500-d)/60):0)+(course===2?clamp(switchYaw(d+10)-switchYaw(d),-.43,.43)*4.1:course===3?orbitLook(d,7)*1.19:0),y-(course===3?.42:1.27),-10).applyMatrix4(cabMatrix));
  cam.rotateZ(-.012*(a.bank||0));cam.clearViewOffset();cam.fov=free*10+over*8+(port?87:course===3?70:68)+paceCam*4+rushCam*7;
 }
 function interior(a){
@@ -14012,11 +14148,11 @@ function render3(){
  const dockView=course===2&&!cockpit&&d>=sunsetWeave.end&&d<sunsetWeave.merge?sunsetWeave.port:null;
  const fallS=dockView&&onDive(me)?d-dockView.fall[0]:-200;
  const breach=ease((fallS+15)/33)*(1-ease((fallS-45)/36));
- const dropV=ease((fallS+8)/37)*(1-ease((fallS-48)/30));
+ const dropV=drawbridgeOn?ease((fallS+11)/34)*(1-ease((fallS-39)/41)):ease((fallS+8)/37)*(1-ease((fallS-48)/30));
  const kick=fallS>56&&fallS<78?sin((fallS-56)*.47)*Math.exp(-(fallS-56)*.14):0;
  const bayView=dockView?sunsetWeave.bridgeView(me):0;
  const rejoin=course===2&&crossingOn?ease((d-sunsetWeave.merge+58)/35)*ease((sunsetWeave.merge+27-d)/31):0;
- const surfaceView=crossingOn&&dockView&&!me.low?ease((d-dockView.cross+46)/27)*ease((dockView.cross+17-d)/23):0;
+ const surfaceView=submerged&&dockView&&!me.low?ease((d-dockView.cross+46)/27)*ease((dockView.cross+17-d)/23):0;
  dist+=4.35*rejoin+2.7*breach+bayView*1.25+surfaceView*6.65;
  let a=roadHeading(d,me),lat=me.x*mix(port?6:5.11,6.55,follow),[x,ground,z]=racerPoint(d,lat,0,me);
  let shake=flash>0?.084*sin(T*108):0;
@@ -14093,7 +14229,18 @@ function render3(){
  }
  if(dockView){
   look[1]+=surfaceView*8.1+bayView*.72;
-  if(fallS>-22&&fallS<95)look[1]=mix(look[1],ground+aimHeight-6.5*dropV,breach)
+  // On both decks the opposite carriageway is on the driver's left.
+  if(crossingOn&&drawbridgeOn&&!cockpit){
+   const pass=ease((d-dockView.meet[0]+(me.low?6:32))/58)*ease((dockView.meet[1]-d)/70);
+   const peek=pass*(port?3.4:3.8);
+   look[0]-=peek*cos(a);look[2]-=peek*sin(a)
+  }
+  if(fallS>-22&&fallS<95)look[1]=mix(look[1],ground+aimHeight-(drawbridgeOn?10.3:6.5)*dropV,breach);
+  if(me.spanMode){
+   const sinking=me.spanMode===3?ease((elapsed-me.spanStart-.29)/.95):0;
+   cam.position.y+=max(0,me.spanY)*.15 + sinking*max(0,4-me.spanY);
+   look[1]+=4*sin(me.spanTilt)+sinking*max(0,-me.spanY-4)
+  }
  }
  cam.lookAt(...look);cam.rotateZ(-(me.bank||0)*.014);cam.fov=rejoin*6+breach*11-bayView*5.5+surfaceView*17+(port?max(60,min(82,42*H/W)):54)+sweepCam*17+(course===3?(port?6:8):0)+paceCam*2.9+rushCam*2.35+(me.flight&&!me.flight.down?6*sin(me.air*PI):0);
  if(cockpit){seatCamera(d);if(!me.ball)interior(me)}else cam.setViewOffset(W,H,0,H*(inBay()?(port?.079:.094+.034*(1-ease((d-16)/29))):course===1?(port?.037:.046)-(me.flight?.sky?skyBlend(d,me.flight)*.052:0):port?.065:course===3?.055:.105),W,H);
@@ -14139,6 +14286,7 @@ function render3(){
   }
   pop()
  }
+ if(a.spanMode===3&&a.spanY< -6||a.ghostTill>elapsed&&mod(a.ghostTill-elapsed,.34)<.11)continue;
  if(a===me&&cockpit){if(a.chain){routeAnchor(a.d,a.x*6.55,lift(a),a);drawChain(a);pop()}continue}
  const adjacent=course===2&&a!==me&&abs(d-a.d)<410||coilTraffic(a,d)||course===3&&(abs(d-1010)<158&&abs(a.d-1675)<108||abs(d-1675)<156&&abs(a.d-1010)<106)||course===1&&a!==me&&(abs(d-2233)<154&&abs(a.d-1518)<58||abs(d-1518)<102&&abs(a.d-2233)<102);
  if(!adjacent&&(a.d<d-(me.chain||a.chain?12:3.6)||a.d>d+(duel?rivalRange:max(120,lockRange[pick]||0)))||a.finish&&a!==me)continue;
@@ -14302,13 +14450,21 @@ function trialStrip(){
  const xy=(d,b=null)=>{
   const x=18+w*clamp((d-from)/span,0,1),t=clamp((d-fork.end)/(fork.merge-fork.end),0,1);
   const left=portTest==='C'?b===fork:b!==fork;
-  const wave=portTest!=='C'&&left?4.5*sin(4*Math.PI*t):0;
+  const spur=dockSpurs[0];
+  const shortcut=portTest==='D'&&b===spur?9*ease(min(d-spur.end,spur.merge-d)/20):0;
+  const wave=(portTest!=='C'&&left?4.5*sin(4*Math.PI*t):0)-shortcut;
   const y=(left?-1:1)*(13.5+wave)*ease(min(t,1-t)*5.5);
   return [x,62+y]
  };
  for(let i=0;i<=samples;i++){const pt=xy(from+span*i/samples);pts.push(pt);route.lineTo(...pt)}
  for(let i=0;i<=120;i++)other.lineTo(...xy(mix(fork.end,fork.merge,i/120),fork));
- return {course,route,lower:portTest==='A'?other:new Path2D(),cuts:portTest==='A'?[]:[other],xy,w,samples,pts,from,span,step:-1,covered:new Path2D()}
+  const cuts=portTest==='A'?[]:[other];
+  if(portTest==='D'){
+   const spur=dockSpurs[0],link=new Path2D();
+   for(let i=0;i<=50;i++)link.lineTo(...xy(mix(spur.end,spur.merge,i/50),spur));
+   cuts.push(link)
+  }
+  return {course,route,lower:portTest==='A'?other:new Path2D(),cuts,xy,w,samples,pts,from,span,step:-1,covered:new Path2D()}
 }
 function buildStrip(){
  if(inPractice())return trialStrip();
@@ -14625,6 +14781,9 @@ function hud(){
   if(bot)msg=botTip(bot);
   else if(me.bump&&packingBots.some(b=>(me.robotHit&b.bit)&&abs(me.d-b.z)<28))msg='碰到扫臂 · 减速'
  }
+ if(me.spanMode===3)msg=me.spanY<-2?'落水 · 即将复活':'错过开桥时间';
+ else if(me.spanMode===2)msg=me.air?'跃过桥缝！':'借坡起跳';
+ else if(me.ghostTill>elapsed)msg='已复活 · 左走滨水弯道';
  if(msg){
   // On the high bridge the centre of the frame is the line of sight to
   // the gap and to the rising silhouette of the shortcut on the next bend.
@@ -14640,7 +14799,7 @@ function hud(){
   at(m,H*.46,u);rect(-109,-18,218,36,'#091429ec',12);label('等待房主同步…',0,0,17,white);end()
  }
  if(scene==='count'){const n=min(3,Math.ceil(count)),cy=port?H*.285:H*.185;label(n,m,cy,78*u,sun,'center',10,ink,true);
-  label(['沿海抢线   ·   退潮靠右抢内弯','金台连跳   ·   瞄准飞艇落点',inPractice()&&drawbridgeOn?(portTest==='D'?'飞降落地   ·   过弯后靠右上小桥':'左走弯道   ·   右上小桥'):'双轨并跑   ·   弯中甩尾扫金线','沿磁轨贴壁   ·   跑满六成提速','传送带加速   ·   提前避开扫臂'][course],m,B-(port?151:64)*u,17*u,white,'center',5)
+  label(['沿海抢线   ·   退潮靠右抢内弯','金台连跳   ·   瞄准飞艇落点',inPractice()&&drawbridgeOn?(portTest==='D'?'左走沿岸抢桥   ·   右走断桥俯冲':'左走弯道   ·   右上小桥'):'双轨并跑   ·   弯中甩尾扫金线','沿磁轨贴壁   ·   跑满六成提速','传送带加速   ·   提前避开扫臂'][course],m,B-(port?151:64)*u,17*u,white,'center',5)
  }
  }
 }
