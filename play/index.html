@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta name="rally-build" content="11a1c62515268d"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
+<html lang="zh-CN"><head><meta name="rally-build" content="6e35c171390d44"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
 <style>
 *{box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}html,body,main{margin:0;width:100%;height:100%;overscroll-behavior:none;overflow:hidden;background:#72def9}main{position:fixed;inset:0;width:100%;height:100dvh;max-height:var(--visible-h,100%);max-width:var(--visible-w,100%)}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}button{position:absolute;border:0;background:transparent;border-radius:18px;cursor:pointer;padding:0;outline:none}button:focus-visible{outline:4px dashed white;outline-offset:3px}#safe{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
 #boot{position:fixed;inset:0;z-index:10;background:radial-gradient(ellipse at 50% 30%,#22b8ce 0%,#06638a 47%,#042542 100%);display:grid;place-content:center;justify-items:center;font:650 15px system-ui,sans-serif;color:#f8ffff}
@@ -5237,7 +5237,7 @@ function modal(title,sub,rows,actions){
  label(title,0,-174,32,white,'center',1,white);
  label(sub,0,-114,16,'#163f56');
  const compact=actions.length===3||rows.length>4;
- rows.forEach((r,i)=>{let y=compact?-78+i*(actions.length===3?34:37):-68+i*46;rect(-155,y-(compact?15:19),310,compact?30:39,i===0?'#ffe995':'#e4edf0',12);label(r,0,y+1,16,ink)});end();
+ rows.forEach((r,i)=>{let y=compact?-78+i*(actions.length===3?34:rows.length>5?31:37):-68+i*46;rect(-155,y-(compact?15:19),310,compact?30:39,i===0?'#ffe995':'#e4edf0',12);label(r,0,y+1,16,ink)});end();
  actions.forEach(([t,fn],i)=>cta(x,y+(actions.length===3?69+i*65:actions.length===1?174:121+i*73)*k,292*k,58*k,t,fn,!i))
 }
 // Load signalling only after a player chooses a room or opts into public play.
@@ -5838,7 +5838,7 @@ async function connectDuel(host,code,mode='fresh',pool=0,retry=0){
 function beginDuel(){
  const r=duel;
  if(!r.helper?.path)stopHelper(r);
- r.drivers=r.slots.map(()=>({input:0,wheel:0,fuel:1,draft:0,lastInput:0}));
+ r.drivers=r.slots.map(()=>({input:0,brake:false,wheel:0,fuel:1,draft:0,lastInput:0}));
  Object.assign(r,{phase:'play',seenSkims:0,strikes:[],strikeNo:0,lastScene:null,frame:null,next:0,lastKey:null,nextKey:0,wantDraft:false,peerDraft:false});
  room.close();start();me=cars[r.seat]
 }
@@ -5893,7 +5893,11 @@ function duelMessage(r,m,p){
  if(op==='pause'){pause();return}
  if(op==='resume'&&scene==='pause'&&!document.hidden){resume();return}
  const d=r.drivers[seat],a=cars[seat];
- if(op==='key'&&(v===1||v===0||v===-1)){d.input=v;d.lastInput=performance.now();return}
+ if(op==='key'&&(v===1||v===0||v===-1)){
+  d.input=v;d.brake=k===true;d.lastInput=performance.now();
+  if(m[3]===true)cancelSlide(a);
+  return
+ }
  if(scene!=='race'||a.finish)return;
  if(op==='skill'&&!a.cool&&!usePower(a))sendDuel(['miss'],p.line);
  if(op==='landBoost'&&Number.isFinite(v)&&v<=elapsed+.01&&elapsed-v<=.32)catchLanding(a,v);
@@ -6124,7 +6128,8 @@ function duelResult(){
 function ignite(a){a.nitros++;a.boost=min(nitroLimit,a.boost+nitroSeconds);a.v=max(a.v,48)}
 function otherDrivers(dt){
  for(let i=1;i<cars.length;i++){
-  const r=duel.drivers[i],a=cars[i];if(performance.now()-r.lastInput>850)r.input=0;
+  const r=duel.drivers[i],a=cars[i];
+  if(performance.now()-r.lastInput>850){r.input=0;r.brake=false;cancelSlide(a)}
   const dir=disabled(a)?0:r.input;
   if(r.wheel*dir<0)r.wheel=0;
   r.wheel=mix(r.wheel,dir,min(1,dt*(dir?32:44)));
@@ -6145,19 +6150,22 @@ function unpackDuel(obj,values,fields){
  if(values.length!==fields.length)throw Error();
  fields.forEach((k,i)=>{const n=values[i];if(!Number.isFinite(n)||abs(n)>10000)throw Error();obj[k]=n})
 }
-function syncDuel(){
+function syncDuel(cancel=false){
  const r=duel;if(r?.phase!=='play')return;
  const now=performance.now();
  if(!r.host){
   const input=scene==='race'&&!me.finish?direction():0;
-  if(input!==r.lastKey||now>r.nextKey){r.lastKey=input;r.nextKey=now+250;sendDuel(['key',input])}
+  const brake=scene==='race'&&!me.finish&&brakeDown();
+  if(cancel||input!==r.lastKey||brake!==r.lastBrake||now>r.nextKey){
+   r.lastKey=input;r.lastBrake=brake;r.nextKey=now+250;sendDuel(['key',input,brake,cancel])
+  }
   return
  }
  if(r.lastScene===scene&&(now<r.next||scene==='end'||scene==='pause'))return;
  if(r.socket&&scene==='race'&&r.socket.bufferedAmount>16384)return;
  r.next=now+33;r.lastScene=scene;
  const gaps=course===4?riftRoutes:course===2?sunsetNet:course===1?skyPaths:jumpsForTrack();
- const vehicles=cars.map(a=>[packDuel(a,carFields),gaps.indexOf(a.low),gaps.indexOf(a.flight),!!a.block]);
+ const vehicles=cars.map(a=>[packDuel(a,carFields),gaps.indexOf(a.low),gaps.indexOf(a.flight),!!a.block,Math.round(a.driftCharge*1000),Math.round(a.driftBoost*1000)]);
  const powers=effects.map(o=>[powerNames.indexOf(o.type),cars.indexOf(o.owner),cars.indexOf(o.target),gaps.indexOf(o.low),packDuel(o,powerFields)]);
  r.links.forEach(({line},i)=>{
   if(!r.socket&&scene==='race'&&line.dataChannel?.bufferedAmount>8192)return;
@@ -6179,8 +6187,11 @@ function applyDuelFrame(r,m){
  if(scene!==state){releaseControls();redrawUI=true;r.wantDraft=r.peerDraft=false}
  scene=state;count=t;elapsed=e;bottle=f;draft=d;
  r.frame=performance.now();
- r.poses=vehicles.map(([values,low,flight,block],i)=>{
+ r.poses=vehicles.map(([values,low,flight,block,charge,boost],i)=>{
   const a=cars[i];unpackDuel(a,values,carFields);a.low=gap(low);a.flight=gap(flight);a.block=block===true;
+  // Optional trailing fields let older clients keep decoding the base pose.
+  a.driftCharge=Number.isFinite(charge)?clamp(charge/1000,0,driftMax):0;
+  a.driftBoost=Number.isFinite(boost)?clamp(boost/1000,0,driftTime(driftMax)):0;
   return [a.d,a.x]
  });
  road.forEach((values,i)=>unpackDuel(items[i],values,['got','x','cleared',items[i].type==='meteor'?'lockTime':'tripped']));
@@ -6272,7 +6283,7 @@ function guestRender(dt){
   a.d=min(lengthM-.001,z);
   a.x=clamp(r.poses[i][1]+a.vx*lag,-1,1)
  });
- ttl-=dt;flash-=dt;paceCam=mix(paceCam,ease((me.v-19)/(cruise-19)),min(1,dt*4.8));rushCam=mix(rushCam,me.boost>0||me.roll>0||me.ball>0||me.turbo>0?1:0,dt*6);
+ ttl-=dt;flash-=dt;paceCam=mix(paceCam,ease((me.v-19)/(cruise-19)),min(1,dt*4.8));rushCam=mix(rushCam,me.boost>0||me.roll>0||me.ball>0||me.turbo>0?1:me.driftBoost>0?.57:0,dt*6);
  wheelVal=direction();stepParticles(dt)
 }
 function pause(){
@@ -6280,12 +6291,12 @@ function pause(){
  if(scene!=='race'&&scene!=='count')return;
  if(duel&&!duel.host){sendDuel(['pause']);return}
  prev=scene;scene='pause';tyreContact();keys={};touches={};redrawUI=true;
- if(duel){duel.wantDraft=duel.peerDraft=false;duel.links.forEach(p=>p.vote=false);for(const d of duel.drivers)d.input=d.wheel=0;syncDuel()}
+ if(duel){duel.wantDraft=duel.peerDraft=false;duel.links.forEach(p=>p.vote=false);for(const d of duel.drivers){d.input=d.wheel=0;d.brake=false}for(const a of cars)cancelSlide(a);syncDuel()}
 }
 function home(){tyreContact();raceSound?.reset();recital?.reset();if(duel||room.open)closeDuel();fx=[];scene='menu';help=false;keys={};touches={};redrawUI=true;choosing=T}
 function resume(){if(duel&&!duel.host){sendDuel(["resume"]);return}if(duel)duel.wantDraft=duel.peerDraft=false;scene=prev;redrawUI=true}
 function overlay(){
- if(help)modal('比赛怎么玩','PVE 单人六车 · 多人PVP 2–3 人',['① 右手按 ◀ ▶ 转向，松手回正','② 左手点加速，充满后可以再用','③ 攻击命中后加速，每次出招限一次',course===4?'④ 机器扫臂和压模 · 沿青色箭头躲':course===3?'④ 贴内壁沿彩带开，跑满六成提速':course===2?'④ 左走沿岸抢小桥，右走断桥俯冲':course?'④ 踩金台连飞，瞄准飞艇落点':'④ 涨潮靠左避浪，退潮靠右抢内弯',course===4?'沿传送带加速，提前避开扫臂':'被击飞后亮圈时点加速 · 免费冲刺'],[['我知道了',()=>help=false],['引擎录音来源',()=>window.open('./sound/credits.html','_blank','noopener')]]);
+ if(help)modal('比赛怎么玩','PVE 单人六车 · 多人PVP 2–3 人',['① 按 ◀ ▶ 或 A / D 转向','② 转弯按住刹漂或 Shift，松开加速','漂得越久，加速越久，最长 2 秒','③ 点加速用氮气，攻击命中也能提速',course===4?'④ 机器扫臂和压模 · 沿青色箭头躲':course===3?'④ 贴内壁沿彩带开，跑满六成提速':course===2?'④ 左走沿岸抢小桥，右走断桥俯冲':course?'④ 踩金台连飞，瞄准飞艇落点':'④ 涨潮靠左避浪，退潮靠右抢内弯',course===4?'沿传送带加速，提前避开扫臂':'被击飞后亮圈时点加速 · 免费冲刺'],[['我知道了',()=>help=false],['引擎录音来源',()=>window.open('./sound/credits.html','_blank','noopener')]]);
  else if(scene==='pause'&&duel)duelPause();
  else if(scene==='pause')modal('中场歇一歇',tracks[course].title,[animals[pick][0]+' '+animals[pick][1]+'  ·  '+animals[pick][6],'使用道具 '+me.uses+' 次 · '+courseStat(),'目前第 '+rank()+' 名'],[['继续比赛',resume],['回到车库',home]]);
  else if(scene==='end'&&duel)duelResult();
@@ -6311,7 +6322,7 @@ function start(){
  const rivals=animals.map((_,id)=>id).filter(id=>id!==pick);
  for(let i=rivals.length-1;i>0;i--){const j=floor(Math.random()*(i+1));[rivals[i],rivals[j]]=[rivals[j],rivals[i]]}
  const grid=duel?duel.slots.map(s=>s.id):inPractice()&&portTest==='D'?[pick,rivals[0]]:[pick,...rivals.slice(0,5)];
- for(let i=0;i<grid.length;i++)cars.push({id:grid[i],slot:duel?i:grid[i],d:duel?0:[0,8,10,12,-2,-3][i],x:duel?(grid.length===3?(i-1)*.62:i?.38:-.38):[0,-.64,0,.64,-.67,.67][i],v:0,vx:0,bump:0,air:0,duration:1,peak:0,flight:null,boost:0,jumps:0,skyJumps:0,stripMetres:0,stripWins:0,stripMask:0,cuts:0,paint:0,pole:0,poleRun:0,target:[0,-.64,0,.64,-.67,.67][i],next:2.6,finish:0,cd:0,nitros:0,slam:false,zap:0,flip:0,knock:0,flat:0,rebound:0,block:null,cool:0,uses:0,hits:0,ice:0,spin:0,immune:0,roll:0,ball:0,ricochet:0,jet:0,splash:0,washed:0,land:0,stun:0,rings:0,streak:0,bestRun:0,shock:0,cheer:0,cheered:-1,chain:0,struck:0,shove:0,kickD:0,kickX:0,orb:0,blow:0,perfect:0,low:null,drops:0,recovery:0,stunt:0,skims:0,tricks:0,gates:0,gum:0,shield:0,turbo:0});
+ for(let i=0;i<grid.length;i++)cars.push({id:grid[i],slot:duel?i:grid[i],d:duel?0:[0,8,10,12,-2,-3][i],x:duel?(grid.length===3?(i-1)*.62:i?.38:-.38):[0,-.64,0,.64,-.67,.67][i],v:0,vx:0,bump:0,air:0,duration:1,peak:0,flight:null,boost:0,driftCharge:0,driftBoost:0,driftAngle:0,jumps:0,skyJumps:0,stripMetres:0,stripWins:0,stripMask:0,cuts:0,paint:0,pole:0,poleRun:0,target:[0,-.64,0,.64,-.67,.67][i],next:2.6,finish:0,cd:0,nitros:0,slam:false,zap:0,flip:0,knock:0,flat:0,rebound:0,block:null,cool:0,uses:0,hits:0,ice:0,spin:0,immune:0,roll:0,ball:0,ricochet:0,jet:0,splash:0,washed:0,land:0,stun:0,rings:0,streak:0,bestRun:0,shock:0,cheer:0,cheered:-1,chain:0,struck:0,shove:0,kickD:0,kickX:0,orb:0,blow:0,perfect:0,low:null,drops:0,recovery:0,stunt:0,skims:0,tricks:0,gates:0,gum:0,shield:0,turbo:0});
  effects=[];
  hornTime=-10;me=cars[0];
  if(!duel){
@@ -6371,7 +6382,7 @@ function say(s,t=1){toast=s;ttl=t}
 function spray(n=16,win=false){for(let i=0;i<n;i++)fx.push({x:win?Math.random():.5,y:win?-.1:.74,dx:(Math.random()-.5)*(win?.35:.7),dy:win?Math.random()*.45:-.25-Math.random()*.48,t:win?2.5:.75,col:[sun,white,'#ff7261','#60ffdb','#ffafef'][i%5],r:i})}
 function bend(z){return .67*sin(z/76)+.41*sin(z/39)-.24*cos(z/115)}
 let wheelVal=0,rushCam=0,paceCam=0,bottle=1;
-const steerTouches=new Map();
+const steerTouches=new Map(),brakeTouches=new Set();
 // A launch always clears the gap. Gold pads launch the next leg, blue
 // kickers sit on the continuous lower runway. All distances use race metres.
 const flights=[
@@ -7587,7 +7598,39 @@ function powerStep(dt){
  }
  effects=effects.filter(o=>o.life>0&&o.z<lengthM)
 }
-function releaseControls(){steerTouches.clear();wheelVal=0;keys={}}
+// Keep inputs separate. Only the authority integrates time on the tyres, never a render frame.
+const driftMin=.20,driftMax=1.75,driftGain=15;
+const driftTime=held=>held+1e-6<driftMin?0:.25+min(held,driftMax);
+const brakeDown=()=>brakeTouches.size>0||!!(keys.ShiftLeft||keys.ShiftRight||keys.ArrowDown||keys.KeyS);
+function cancelSlide(a){a.driftCharge=a.driftAngle=0}
+function releaseControls(){
+ steerTouches.clear();brakeTouches.clear();wheelVal=0;keys={};
+ if(me)cancelSlide(me)
+}
+function rackAngle(previous,steering,dt){
+ const target=clamp(steering,-1,1)*slideLimit;
+ return mix(previous*steering<0?0:previous,target,1-Math.exp(-dt*(abs(target)>abs(previous)?6.8:18)))
+}
+function brakeSlide(a,dt,dir,raw,brake){
+ // Flight, a rail impact or a forced slide can never cash out a banked drift.
+ if(disabled(a)||a.bump||a.zap||a.shock||a.push||a.shove||a.glide||a.skid||a.ball||a.turbo||a.roll){
+  cancelSlide(a);a.driftBoost=0;return false
+ }
+ a.driftBoost=max(0,a.driftBoost-dt);
+ if(a.air||a.flight||a.harborAir||a.portAir||a.v<cruise*.5||abs(a.x)>=.91){
+  cancelSlide(a);return false
+ }
+ const was=a.driftAngle;
+ a.driftAngle=rackAngle(was,dir,dt);
+ const sliding=brake&&raw*a.driftAngle>slideOn;
+ if(a.driftCharge&&(!sliding||was*raw<0)){
+  // A release or a reversal ends exactly one drift. Never add time to nitro.
+  a.driftBoost=max(a.driftBoost,driftTime(a.driftCharge));
+  a.driftCharge=0
+ }
+ if(sliding)a.driftCharge=min(driftMax,a.driftCharge+dt);
+ return brake
+}
 const inRecovery=a=>a.touchdown>0&&elapsed<=a.touchdown+.5;
 const landingLit=(a,t=elapsed)=>a.touchdown>0&&!a.caught&&abs(t-a.touchdown)<=.250001;
 function awardLanding(a){
@@ -7620,7 +7663,7 @@ function driveStep(dt){
  const input=disabled(me)?0:direction();
  if(input*wheelVal<0)wheelVal=0;
  wheelVal=mix(wheelVal,input,min(1,dt*(input?32:44)));
- paceCam=mix(paceCam,ease((me.v-19)/(cruise-19)),min(1,dt*4.8));rushCam=mix(rushCam,me.boost>0||me.roll>0||me.ball>0||me.turbo>0?1:0,dt*6)
+ paceCam=mix(paceCam,ease((me.v-19)/(cruise-19)),min(1,dt*4.8));rushCam=mix(rushCam,me.boost>0||me.roll>0||me.ball>0||me.turbo>0?1:me.driftBoost>0?.57:0,dt*6)
 }
 
 function actZone(name,x,y,r,what){
@@ -7636,7 +7679,7 @@ function actZone(name,x,y,r,what){
  el.onpointerdown=e=>{
   e.preventDefault();unlock();el.setPointerCapture(e.pointerId);
   if(turning)press(e.pointerId,what==='left'?-1:1);
-
+  else if(what==='brake'){brakeTouches.add(e.pointerId);if(duel&&!duel.host)syncDuel()}
   else if(what==='nitro')nitro();else usePower(me)
  };
  el.onpointermove=e=>{
@@ -7646,10 +7689,14 @@ function actZone(name,x,y,r,what){
   const side=Math.sign(offset);
   if(side!==steerTouches.get(e.pointerId))press(e.pointerId,side)
  };
- el.onpointerup=el.onlostpointercapture=el.onpointercancel=e=>{
-  steerTouches.delete(e.pointerId);if(duel&&!duel.host)syncDuel();
-
+ function lift(e,cancel){
+  const held=steerTouches.delete(e.pointerId)||brakeTouches.delete(e.pointerId);
+  if(!held)return;
+  if(cancel)cancelSlide(me);
+  if(duel&&!duel.host)syncDuel(cancel)
  }
+ el.onpointerup=e=>lift(e,false);
+ el.onlostpointercapture=el.onpointercancel=e=>lift(e,true)
 }
 function turnButton(x,y,r,side,active){
  const down=active===side;
@@ -7672,13 +7719,31 @@ function circleButton(x,y,r,s,f,on,meter,kind){
  else powerIcon(pick,on);
  label(s,0,12,s.length>=4?12.4:14.5,fg,'center');end();actZone(kind==='nitro'?'氮气加速':animals[pick][6],x,y,r,kind)
 }
+function driftButton(x,y,u){
+ const held=brakeDown(),lit=driftTime(me.driftCharge)>0;
+ const fill=lit?sun:held?'#9efff9':'#62edef';
+ at(x,y,u);
+ oval(0,3,42,42,'#062340ad');
+ oval(0,0,42,42,held?grad(-42,84,'#fffdec',fill,fill):grad(-42,84,'#1b627eef','#062742ed','#092845e5'),held?'#fff9dd':'#d6f7ffcb',1.85);
+ if(me.driftCharge){
+  c.beginPath();c.arc(0,0,37,-PI/2,-PI/2+TAU*me.driftCharge/driftMax);paint(null,ink,3.6)
+ }
+ const pen=held?ink:fill;
+ // Two curved tyre marks below the rear axle.
+ path('M-16 -1 C-19 -9 1 -7 -4 -15 M-3 0 C-6 -6 14 -5 8 -14',null,pen,3.2);
+ at(1,-19,1,.22);
+ rect(-12,-6,24,11,pen,3);rect(-8,-10,16,6,pen,3);
+ rect(-9,-3,5,3,held?fill:ink,1);rect(4,-3,5,3,held?fill:ink,1);end();
+ label('刹漂',0,15,16,held?ink:white,'center',.7,held?ink:white);
+ end();actZone('刹漂',x,y,42*u,'brake')
+}
 // Keep one stable touch target. Changing inventory must not release a held steering pointer.
 function controls(locks){
  let u=port?min((R-X)/397,(B-Y)/600):min((R-X)/903,(B-Y)/504);
  const actionX=X+64*u,baseY=B-(port?84:67)*u;
  const rad=(port?45:52)*u,split=R-10*u-2*rad,active=direction();
  for(const side of [-1,1])turnButton(split+side*rad,baseY,rad,side,active);
-
+ driftButton(actionX+98*u,baseY-(port?6:0)*u,u);
  const free=landingLit(me);
  if(free)oval(actionX,baseY,55*u,55*u,null,'#61fff5',(4+sin(elapsed*31))*u);
  circleButton(actionX,baseY,49*u,free?'点！':me.caught===1?'就绪':bottle>=.999?'加速':floor(bottle*100)+'%',free?'#61fff5':bottle>=.999?sun:'#a0b4ca',free||me.boost>0,free?1:bottle,'nitro');
@@ -7955,6 +8020,7 @@ function advance(dt){
  let slip=cars.slice(1).some(a=>sameDeck(a,me)&&!a.orb&&a.d>me.d+3&&a.d<me.d+22&&abs(a.x-me.x)<.22);
  draft=clamp(draft+dt*(slip?1.3:-2),0,1);
  for(let a of cars){
+ if(a.finish||a.spanMode||disabled(a)){cancelSlide(a);a.driftBoost=0}
  if(a.spanMode&&!a.finish){
   a.boost=max(0,a.boost-dt);a.cd-=dt;
   sunsetWeave.crossBridge(a,elapsed,false);continue
@@ -8034,6 +8100,9 @@ function advance(dt){
    steer=mix(steer,steer*.72+k*.16,weight)
   }
  }
+ const braking=player&&brakeSlide(a,dt,dir,raw,local?brakeDown():duel.drivers[a.slot].brake);
+ // Brake into the turn to hold a line longer. Keep full response when countersteering.
+ if(braking&&raw*dir>0&&steer*raw>0)steer*=1-.82*ease(((bend||k)*raw-.03)/.08);
  if(a.portAir){steer=dir*.65;response=5.5}
  if(a.harborAir){steer=0;a.vx=0}
  if(a.flip)steer=0;
@@ -8054,7 +8123,11 @@ function advance(dt){
  else if(a.roll)target+=wheelGain;
  else if(a.boost>0)target+=nitroGain;
  if(burst)target=max(target,core+burst);
-  if(a.flight?.sky&&a.streak>1)target+=a.streak===2?8:12;
+ // Holding a new turn under brake must cost grip even during the previous boost.
+ const brakingNow=braking&&(raw!==0||!a.driftBoost);
+ if(brakingNow)target*=raw?.955:.72;
+ else if(a.driftBoost>0)target=max(target,core+driftGain);
+ if(a.flight?.sky&&a.streak>1)target+=a.streak===2?8:12;
  if(player&&(local?draft:duel.drivers[a.slot].draft)>.66)target+=4;
   // A brush at turn-in should not feel like a brake tap. Only sustained
   // contact with the barrier gets the full penalty, never steering away.
@@ -8062,7 +8135,7 @@ function advance(dt){
    target*=1-.26*ease((abs(a.x)-.887)/.113)
   }
  if(a.flight)target=max(target,48);if(a.bump>0)target*=course===2&&a.hoist<0&&a.low===dockSpurs[1]?.30:.67;if(a.shock)target*=1-.67*ease(a.shock/.92);if(a.flip>0)target*=.49;if(a.zap>0)target*=.48+.52*(1-a.zap/zapTime)**3;
- a.v=mix(a.v,target,dt*(a.turbo?5.6:a.ball?6.4:a.zap?2.8:a.roll?4.6:burst?6:a.boost?3.4:1.85));let old=a.d,run=a.v*dt/(course===2?sunsetStep(a.d,a.low):course===4?portStep(a.d,splitAt(a.d),!!a.low):1);
+ a.v=mix(a.v,target,dt*(a.turbo?5.6:a.ball?6.4:a.zap?2.8:a.roll?4.6:burst?6:a.boost?3.4:brakingNow?4:a.driftBoost?7:1.85));let old=a.d,run=a.v*dt/(course===2?sunsetStep(a.d,a.low):course===4?portStep(a.d,splitAt(a.d),!!a.low):1);
  // A line inside the turn covers a shorter arc at the same wheel speed.
  // Keep the same conversion for local, remote and AI drivers.
  if(course===2&&old>=sunsetTurn.start&&old<sunsetTurn.end&&!a.air){
@@ -8272,7 +8345,7 @@ function advance(dt){
   if(old<end&&a.d>=end){a.forkAt=elapsed-dt*(a.d-end)/(a.d-old);a.tookSpur=a.low===trial.fork}
   if(old<merge&&a.d>=merge)a.rejoinAt=elapsed-dt*(a.d-merge)/(a.d-old)
  }
- if(a.d>=finishLine){a.peels=a.glide=a.chain=0;a.slam=false;a.finish=elapsed-(a.d-finishLine)/max(a.v,run/dt,.1);a.ball=a.ricochet=0;a.d=finishLine}
+ if(a.d>=finishLine){cancelSlide(a);a.driftBoost=0;a.peels=a.glide=a.chain=0;a.slam=false;a.finish=elapsed-(a.d-finishLine)/max(a.v,run/dt,.1);a.ball=a.ricochet=0;a.d=finishLine}
  }
  for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++){let a=cars[i],b=cars[j];if(a.spanMode||b.spanMode||a.ghostTill>elapsed||b.ghostTill>elapsed||a.ice||b.ice||a.stun||b.stun||a.orb||b.orb||!sameDeck(a,b)||a.finish||b.finish||a.air||b.air||a.flip||b.flip||a.spin||b.spin||a.flat||b.flat||a.block||b.block||abs(a.d-b.d)>3.4)continue;let dif=a.x-b.x,space=(a.id===1||b.id===1)?.328:.39;
  // x is normalized independently on each arm. Maintain the collision envelope in metres.
@@ -9038,14 +9111,13 @@ function mixTyres(slide,speed){
 const slideLimit=30,slideOn=15,slideFull=27;
 function steerAngle(a,dt,input,grounded,speed){
  const valid=grounded&&!a.flight&&!a.block&&!a.ball&&!a.stun&&!a.push&&!a.shove&&
-   !a.knock&&!a.shock&&!a.bump&&!a.froze&&!a.skid&&!a.finish&&a.v>12;
+   !a.knock&&!a.shock&&!a.bump&&!a.glide&&!a.skid&&!a.finish&&a.v>12;
  if(!valid){a.steerDeg=0;a.tailSlide=0;a.swing=0;a.turnIn=0;if(a===me)tyreContact();return}
  // Ignore the small automatic drift of the racing line in this measurement.
  const steering=a===me?wheelVal:duel?.host?(duel.drivers[a.slot]?.wheel??input):input;
  const previous=a.steerDeg||0;
  const signChange=previous*steering<0;
- const target=clamp(steering,-1,1)*slideLimit;
- a.steerDeg=mix(signChange?0:previous,target,1-Math.exp(-dt*(abs(target)>abs(previous)?6.8:18)));
+ a.steerDeg=rackAngle(previous,steering,dt);
  const angle=Math.abs(a.steerDeg);
  const amount=ease((angle-slideOn)/(slideFull-slideOn))*ease((speed-.34)/.61);
  // Ease the slide out at the kerb when pinned to the rail.
@@ -13955,7 +14027,9 @@ const chasePoint=new THREE.Vector3();
 function holdChassis(a,grid,sweep){
  if(cockpit||scene==='menu'||scene==='end')return;
  const tall=a.id===0||a.id===9,model=roadsters.variants[a.id];
- const headingSlip=a.slipYaw||0,arm=.84*model.base;
+ // The long viaduct varies the pitch of the view through each drift.
+ // Follow closer to the rear axle to keep long-wheelbase cars stable.
+ const headingSlip=a.slipYaw||0,arm=(course===2?.96:.84)*model.base;
  const pitch=a.flight?flightPitch(a):0;
  const back=cos(pitch)*arm+sin(pitch)*.68*model.height;
  const height=cos(pitch)*.68*model.height-sin(pitch)*arm+(a.flight?lift(a):0);
@@ -14847,6 +14921,14 @@ function hud(){
  const descent=course===2&&drawbridgeOn&&onDive(me)?sunsetWeave.port.speed(me.d):1;
  label(round(me.v*descent*3.6),9,0,31,white,'right',1,'#17233288',true);
  label('KM/H',17,4,13,acid,'left',.8,'#162231',true);end();
+ if(scene==='race'&&!me.finish&&(me.driftBoost>0||me.driftCharge>0)){
+  const bank=me.driftCharge>0,sec=bank?driftTime(me.driftCharge):me.driftBoost;
+  const color=bank?'#7af9ec':acid;
+  at(m,B-(port?154:81)*u,u*(port?.85:1));
+  rect(-77,-17,154,34,'#08213af2',15,color,1.4);
+  label(!sec?'漂移蓄力':(bank?'松开加速  ':'出弯加速  ')+max(.1,sec).toFixed(1)+'s',0,1,16,color);
+  end()
+ }
  if(course===1&&me.flight&&!me.flight.down){
   const g=me.flight,r=g.index===8?(me.gates+' / 3 环'):g.rescue?'补跳':me.streak>1?me.streak+' 连飞':g.follow?'起跳':'飞跃';
   const stamp=g.follow?'#ffcf55':'#8bffe7';
@@ -14955,7 +15037,7 @@ function draw(){
  if(garageTargets){for(const b of garageTargets.values())b.remove();garageTargets=null}
  redrawUI=false
 }
-function key(e){if(room.open||inspectPose)return;if(e.type==='keyup'){delete keys[e.code];return}if(e.repeat)return;if(e.target.tagName==='BUTTON'&&(e.code==='Enter'||e.code==='Space'))return;keys[e.code]=true;unlock();if(e.code==='KeyC'&&(scene==='race'||scene==='count'))switchView();
+function key(e){if(room.open||inspectPose)return;if((scene==='race'||scene==='count')&&e.code==='ArrowDown')e.preventDefault();if(e.type==='keyup'){delete keys[e.code];return}if(e.repeat)return;if(e.target.tagName==='BUTTON'&&(e.code==='Enter'||e.code==='Space'))return;keys[e.code]=true;unlock();if(e.code==='KeyC'&&(scene==='race'||scene==='count'))switchView();
  if(e.code==='Escape'||e.code==='KeyP'){if(help){help=false;redrawUI=true}else if(scene==='pause')resume();else pause();return}
  if(help)return;
  if(scene==='race'){if(e.code==='Space')honk();if(e.code==='KeyJ')nitro();if(e.code==='KeyL')usePower(me)}
@@ -14980,7 +15062,7 @@ if(window.ResizeObserver){
 // Transient focus loss must never issue a room-wide pause command.
 function releaseLostInput(){
  releaseControls();touches={};inspectionDrag=null;
- if(duel?.phase==='play'&&!duel.host)syncDuel()
+ if(duel?.phase==='play'&&!duel.host)syncDuel(true)
 }
 addEventListener('blur',releaseLostInput);
 document.addEventListener('visibilitychange',()=>{
