@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta name="rally-build" content="21c24aa4a05e4e"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
+<html lang="zh-CN"><head><meta name="rally-build" content="fec39130121ef7"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#073956"><link rel="icon" href="data:,"><title>兜风动物园 · 五大赛道</title>
 <style>
 *{box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}html,body,main{margin:0;width:100%;height:100%;overscroll-behavior:none;overflow:hidden;background:#72def9}main{position:fixed;inset:0;width:100%;height:100dvh;max-height:var(--visible-h,100%);max-width:var(--visible-w,100%)}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}button{position:absolute;border:0;background:transparent;border-radius:18px;cursor:pointer;padding:0;outline:none}button:focus-visible{outline:4px dashed white;outline-offset:3px}#safe{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
 #boot{position:fixed;inset:0;z-index:10;background:radial-gradient(ellipse at 50% 30%,#22b8ce 0%,#06638a 47%,#042542 100%);display:grid;place-content:center;justify-items:center;font:650 15px system-ui,sans-serif;color:#f8ffff}
@@ -3244,7 +3244,7 @@ function makeCoastFX(){
   const strike=exit?1-ease((a.driftSpan-a.driftBoost)/.26):0;
   const col=exit?'#ff6209':turbo?'#ff6b0a':drag?'#9d40ff':skill?animals[a.id][9]:'#008bff';
   const core=exit?'#fff97e':turbo?'#fff632':drag?'#ffa1fa':skill?'#fff8e8':'#46fcff';
-  const size=exit?(1.01+strike*.26)*(.46+.54*ease(a.driftBoost/.15)):turbo?1.39:drag?1.116:.984;
+  const size=exit?(1.01+strike*.36)*(.46+.54*max(strike,ease(a.driftBoost/.15))):turbo?1.39:drag?1.116:.984;
   const model=roadsters.variants[a.id];
   for(const s of [-1,1]){
    // The chassis scales independently of the pilot. Stay on its actual exhausts.
@@ -3351,8 +3351,8 @@ function makeCoastFX(){
   }
  }
  function speed(a){
-  const exit=a.driftBoost>0;
-  const k=max(rushCam,exit?.91*ease(a.driftBoost/.1):0)*min(1,a.v/cruise);
+  const punch=jetKick(),exit=a.driftBoost>0||punch>.02;
+  const k=max(rushCam,punch,exit?.91*ease(a.driftBoost/.1):0)*min(1,a.v/cruise);
   if(k<.025||disabled(a))return;
   c.save();c.globalCompositeOperation='lighter';
   const cx=W*(.5-wheelVal*.067),cy=H*.409,col=exit?'255,159,27':a.turbo?'255,169,55':a.roll?'202,115,255':a.ball?'255,132,62':'66,203,255';
@@ -3362,7 +3362,7 @@ function makeCoastFX(){
    c.fillStyle=rim;c.fillRect(side<0?0:W*.79,0,W*.21,H);
    for(let j=0;j<26;j++){
     const u=mod(T*(1.72+.413*(j%4))+j*.719+side*.22,1),q=.332+.243*u*u,h=H*(.38+sin(j*52.91+side)*.573);
-    const x=cx+W*q*side,y=cy+2*(h-cy)*q,tail=.06+.39*u;
+    const x=cx+W*q*side,y=cy+2*(h-cy)*q,tail=.06+(.39+.17*punch)*u;
     const size=(.371+.617*(j%5))*min(W,H)/535;
     c.globalAlpha=k*sin(PI*u)*.83;c.fillStyle=j%3?(exit?'rgba(255,246,192,.98)':'rgba(240,255,255,.94)'):'rgb('+col+')';
     c.beginPath();c.moveTo(x,y);c.lineTo(x+(x-cx)*tail,y+(y-cy)*tail+size);c.lineTo(x+(x-cx)*tail,y+(y-cy)*tail-size);c.fill()
@@ -6446,7 +6446,7 @@ function guestRender(dt){
   a.d=min(lengthM-.001,z);
   a.x=clamp(r.poses[i][1]+a.vx*lag,-1,1)
  });
- ttl-=dt;flash-=dt;paceCam=mix(paceCam,ease((me.v-19)/(cruise-19)),min(1,dt*4.8));rushCam=mix(rushCam,me.boost>0||me.roll>0||me.ball>0||me.turbo>0||me.driftBoost>0?1:0,min(1,dt*(me.driftBoost?11:6)));
+ ttl-=dt;flash-=dt;driveCamera(dt);
  wheelVal=direction();stepParticles(dt)
 }
 function pause(){
@@ -6480,12 +6480,12 @@ function courseStat(){
 }
 function start(){
  if(!lookLi){queueLaunch('solo');return}
- garageFoley.stop();waitingForEntrance=false;recital?.reset();raceSound?.reset();releaseControls();prepareRoad();rushCam=paceCam=0;
+ garageFoley.stop();waitingForEntrance=false;recital?.reset();raceSound?.reset();releaseControls();prepareRoad();rushCam=paceCam=0;jetAge=1;
  seed=183+runId++;cars=[];items=[];keys={};touches={};elapsed=0;count=3.25;draft=ttl=flash=0;fx=[];scene='count';redrawUI=true;
  const rivals=animals.map((_,id)=>id).filter(id=>id!==pick);
  for(let i=rivals.length-1;i>0;i--){const j=floor(Math.random()*(i+1));[rivals[i],rivals[j]]=[rivals[j],rivals[i]]}
  const grid=duel?duel.slots.map(s=>s.id):inPractice()&&portTest==='D'?[pick,rivals[0]]:[pick,...rivals.slice(0,5)];
- for(let i=0;i<grid.length;i++)cars.push({id:grid[i],slot:duel?i:grid[i],d:duel?0:[0,8,10,12,-2,-3][i],x:duel?(grid.length===3?(i-1)*.62:i?.38:-.38):[0,-.64,0,.64,-.67,.67][i],v:0,vx:0,bump:0,air:0,duration:1,peak:0,flight:null,boost:0,driftCharge:0,driftBoost:0,driftSpan:0,driftAngle:0,sliding:false,yawOffset:0,wallTime:0,turnHeld:0,lastSteer:0,forwardRate:1,jumps:0,skyJumps:0,stripMetres:0,stripWins:0,stripMask:0,cuts:0,paint:0,pole:0,poleRun:0,target:[0,-.64,0,.64,-.67,.67][i],next:2.6,finish:0,cd:0,nitros:0,slam:false,zap:0,flip:0,knock:0,flat:0,rebound:0,block:null,cool:0,uses:0,hits:0,ice:0,spin:0,immune:0,roll:0,ball:0,ricochet:0,jet:0,splash:0,washed:0,land:0,stun:0,rings:0,streak:0,bestRun:0,shock:0,cheer:0,cheered:-1,chain:0,struck:0,shove:0,kickD:0,kickX:0,orb:0,blow:0,perfect:0,low:null,drops:0,recovery:0,stunt:0,skims:0,tricks:0,gates:0,gum:0,shield:0,turbo:0});
+ for(let i=0;i<grid.length;i++)cars.push({id:grid[i],slot:duel?i:grid[i],d:duel?0:[0,8,10,12,-2,-3][i],x:duel?(grid.length===3?(i-1)*.62:i?.38:-.38):[0,-.64,0,.64,-.67,.67][i],v:0,vx:0,bump:0,air:0,duration:1,peak:0,flight:null,boost:0,driftCharge:0,driftBoost:0,driftSpan:0,driftAngle:0,sliding:false,yawOffset:0,wallTime:0,turnHeld:0,steerCoast:0,lastSteer:0,forwardRate:1,jumps:0,skyJumps:0,stripMetres:0,stripWins:0,stripMask:0,cuts:0,paint:0,pole:0,poleRun:0,target:[0,-.64,0,.64,-.67,.67][i],next:2.6,finish:0,cd:0,nitros:0,slam:false,zap:0,flip:0,knock:0,flat:0,rebound:0,block:null,cool:0,uses:0,hits:0,ice:0,spin:0,immune:0,roll:0,ball:0,ricochet:0,jet:0,splash:0,washed:0,land:0,stun:0,rings:0,streak:0,bestRun:0,shock:0,cheer:0,cheered:-1,chain:0,struck:0,shove:0,kickD:0,kickX:0,orb:0,blow:0,perfect:0,low:null,drops:0,recovery:0,stunt:0,skims:0,tricks:0,gates:0,gum:0,shield:0,turbo:0});
  effects=[];
  hornTime=-10;me=cars[0];
  if(!duel){
@@ -6544,7 +6544,17 @@ function rank(){return order().indexOf(me)+1}
 function say(s,t=1){toast=s;ttl=t}
 function spray(n=16,win=false){for(let i=0;i<n;i++)fx.push({x:win?Math.random():.5,y:win?-.1:.74,dx:(Math.random()-.5)*(win?.35:.7),dy:win?Math.random()*.45:-.25-Math.random()*.48,t:win?2.5:.75,col:[sun,white,'#ff7261','#60ffdb','#ffafef'][i%5],r:i})}
 function bend(z){return .67*sin(z/76)+.41*sin(z/39)-.24*cos(z/115)}
-let wheelVal=0,rushCam=0,paceCam=0;
+let wheelVal=0,rushCam=0,paceCam=0,jetAge=1;
+function jetKick(){
+ if(jetAge>=.39||scene!=='race'||me.finish||disabled(me))return 0;
+ return ease(jetAge/.07)*(1-ease((jetAge-.07)/.32))
+}
+function driveCamera(dt){
+ jetAge=min(1,jetAge+dt);
+ const fast=me.boost>0||me.roll>0||me.ball>0||me.turbo>0||me.driftBoost>0;
+ paceCam=mix(paceCam,ease((me.v-19)/(cruise-19)),min(1,dt*4.8));
+ rushCam=mix(rushCam,fast?1:0,min(1,dt*(me.driftBoost?13:6)))
+}
 const steerTouches=new Map();
 // A launch always clears the gap. Gold pads launch the next leg, blue
 // kickers sit on the continuous lower runway. All distances use race metres.
@@ -7778,6 +7788,9 @@ function canIgnite(a){
  return scene==='race'&&!a.finish&&a.driftCharge>0&&!a.driftBoost&&!disabled(a)&&!(a.wallTime>.18&&a.x*(a.lastSteer||0)>0)&&!a.ball&&!a.roll&&!a.turbo
 }
 function boostCue(){
+ // Only the owner's accepted ignition can trigger this envelope. It
+ // also survives a one-frame burst and does not move the vehicle.
+ jetAge=0;
  if(!raceSound?.sprint?.(me.driftSpan))tone(114,.34,'triangle',.135,730);
  spray(14)
 }
@@ -7807,33 +7820,41 @@ function steerChassis(a,dt,raw,longitudinal,initial){
  // The driver alone picks the sign. Identical input works on either side.
  a.turnHeld=raw?(raw===a.lastSteer?a.turnHeld+dt:dt):0;
  a.lastSteer=raw;
- const lock=max(.014,.003+.94*abs(k)),bite=ease(a.turnHeld/.16);
- const correcting=raw*angle<0;
- const gain=lock*(.6+.4*bite)+(correcting?min(.026,abs(angle)*.075):0);
+ // Aim for a lateral speed rather than adding yaw on every frame.
+ // A short tap moves about one car width, even during a sprint.
  const grip=a.skid?.36:a.air?.57:1;
- const yawStep=raw*grip*max(gain*max(travel,dt*13),a.wallTime&&correcting?1.57*dt:0);
- // On release take up a quarter of the road rotation. Only intervene
- // strongly at the rail. Never pick a lane, cross the centreline for the
- // driver, or count the wheel correction as a drift.
+ const boost=ease((a.v-cruise)/nitroGain);
  const rail=Math.sign(a.x),outward=rail*angle;
- const near=ease((abs(a.x)-.81)/.19);
- let yaw=angle+yawStep;
- if(!a.air&&!a.ball&&!a.skid&&!disabled(a)&&!a.push&&!a.shove){
+ const near=ease((abs(a.x)-.79)/.21);
+ const steerIn=ease((k*raw-.001)/.012);
+ // Keep a brief correction window between left and right taps, including
+ // a high speed entry from an outside lane. It expires on a long coast.
+ a.steerCoast=raw?0:min(1,(a.steerCoast||0)+dt);
+ const assist=1-ease((a.steerCoast-.55)/.4);
+ const edge=assist*ease((abs(a.x)-.54)/.28)*ease((abs(k)-.002)/.012);
+ const sideAim=raw*(9.3+1.4*boost)*(.78+.22*ease(a.turnHeld/.17));
+ // Soften the input on the inside line. A change of direction still
+ // takes effect immediately and the player can choose either exit.
+ const inner=max(0,(.36-raw*a.x)*width*2.45);
+ const intended=mix(sideAim,raw*min(8,inner),max(steerIn,raw===rail?edge*.9:0));
+ const goal=Math.asin(clamp(intended/max(a.v,19),-.55,.55));
+ let yaw=mix(angle,goal,1-Math.exp(-dt*grip*(raw*angle<0?15:12)))+turn*steerIn;
+ const driving=!a.air&&!a.ball&&!a.skid&&!disabled(a)&&!a.push&&!a.shove;
+ if(driving){
   if(!raw){
-   const follow=.25+.50*near;
-   const inward=-rail*near*.088;
-   yaw=turn*follow+mix(angle,inward,1-Math.exp(-dt*(1.24+3.9*near)))
-  }else if(near&&outward>0&&raw===-rail){
-   // Steering away takes priority even at very low speed.
-   yaw-=rail*min(outward,near*1.45*dt)
+   const inward=-rail*(.058*near+.078*edge);
+   yaw=turn*max(.13+.3*near,.18+.75*edge)+mix(angle,inward,1-Math.exp(-dt*(5.6+3.9*assist+3*near)))
   }
   if(a.wallTime&&outward>0){
-   const catchUp=1-Math.exp(-dt*(raw===rail?5:raw?11:6));
-   yaw=mix(yaw,turn-rail*(raw===rail?0:raw?.25:.145),catchUp)
+   yaw=mix(yaw,turn-rail*(raw===rail?0:raw?.25:.145),1-Math.exp(-dt*(raw===rail?5:raw?11:6)))
   }
  }
  const mid=(angle+yaw-turn)*.5;
- const forward=longitudinal*max(0,cos(mid))/clamp(1-k*a.x*width,.64,1.42);
+ // Avoid a step in pace crossing from the outside to the next apex.
+ // Use the same maximum inside advantage as the CPU. Retain losses
+ // for uncontrolled yaw, straight-on coasting and actual impacts.
+ const natural=max(0,cos(mid))/clamp(1-k*a.x*width,.86,1.42);
+ const forward=longitudinal*(driving?max(natural,.971*assist*(1-ease((abs(mid)-.26)/.4))):natural);
  let side=sin(mid)*a.v/width;
  if(a.push)side+=Math.sign(a.slideDir||a.vx||0)*1.32;
  if(a.ball&&a.ricochet)side=a.vx;
@@ -7865,7 +7886,7 @@ function driveStep(dt){
  const input=disabled(me)?0:direction();
  if(input*wheelVal<0)wheelVal=0;
  wheelVal=mix(wheelVal,input,min(1,dt*(input?32:44)));
- paceCam=mix(paceCam,ease((me.v-19)/(cruise-19)),min(1,dt*4.8));rushCam=mix(rushCam,me.boost>0||me.roll>0||me.ball>0||me.turbo>0||me.driftBoost>0?1:0,min(1,dt*(me.driftBoost?11:6)))
+ driveCamera(dt)
 }
 
 let acceleratorTarget=null;
@@ -8022,7 +8043,7 @@ function cargoHint(o,a){
 }
 function race(){
  // Keep the racing line clear, with faster, longer edge streaks under boost.
- if(accents&&rushCam>.04)accents.speed(me);
+ if(accents&&(rushCam>.04||jetKick()>.04))accents.speed(me);
  else if(me.v>1&&(paceCam>.04||rushCam>.04)){
   const plunge=course===2&&drawbridgeOn&&onDive(me)?sunsetWeave.port.rush(me.d-sunsetWeave.port.fall[0]):0;
   const surge=(paceCam*.22+rushCam*.49+.32*plunge)*min(1,me.v/cruise);
@@ -8315,7 +8336,7 @@ function advance(dt){
  const manual=player&&!a.flight&&!a.harborAir&&!a.portAir;
  const braking=cornerDrift(a,dt,dir,player?raw:Math.sign(dir),k);
  const heading0=manual?roadHeading(a.d,a):0;
- if(!manual){a.wallTime=a.yawOffset=a.lastSteer=a.turnHeld=0}
+ if(!manual){a.wallTime=a.yawOffset=a.lastSteer=a.turnHeld=a.steerCoast=0}
  if(a.portAir){steer=dir*.65;response=5.5}
  if(a.harborAir){steer=0;a.vx=0}
  if(a.flip)steer=0;
@@ -8345,7 +8366,7 @@ function advance(dt){
  // Road position and steering assist never change the target speed.
  // Only real impacts and explicitly driving against the barrier scrub speed.
  if(a.flight)target=max(target,48);if(a.bump>0)target*=course===2&&a.hoist<0&&a.low===dockSpurs[1]?.30:.67;if(a.shock)target*=1-.67*ease(a.shock/.92);if(a.flip>0)target*=.49;if(a.zap>0)target*=.48+.52*(1-a.zap/zapTime)**3;
- const rate=a.turbo?5.6:a.ball?6.4:a.zap?2.8:a.roll?4.6:burst?6:a.driftBoost?12:a.boost?3.4:braking&&a.v>target?12:1.85;
+ const rate=a.turbo?5.6:a.ball?6.4:a.zap?2.8:a.roll?4.6:a.driftBoost&&a.v<target?22:burst?6:a.driftBoost?12:a.boost?3.4:braking&&a.v>target?12:1.85;
  a.v=mix(a.v,target,min(1,dt*rate));
  const old=a.d,step=course===2?sunsetStep(old,a.low):course===4?portStep(old,splitAt(old),!!a.low):1;
  let run=a.v*dt/step;
@@ -9343,7 +9364,7 @@ function steerAngle(a,dt,input,grounded,speed){
  // The tyres can regain grip before the mass of the rear has settled.
  // A reversal must pass through centre, without clearing the steering input.
  const rear=a.swing||0;
- const follow=rear*steering<0?13.2:abs(a.tailSlide)>abs(rear)?9.6:18;
+ const follow=rear*steering<0?13.2:abs(a.tailSlide)>abs(rear)?11.4:18;
  a.swing=mix(rear,a.tailSlide,1-Math.exp(-dt*follow));
  if(abs(a.swing)<.001)a.swing=0;
  // The front starts cutting across the road while the rear is still
@@ -9360,10 +9381,10 @@ function driftPose(a,dt){
  const swing=a.bodySwing||0;
  const room=1-ease((abs(a.x)-.60)/.37);
  const base=roadsters.variants[a.id].base,cut=(a.bodyCut||0)*room;
- const pivot=.93*base*room*ease(abs(swing)/.88);
+ const pivot=base*room*ease(abs(swing)/.88);
  const steer=(a===me||duel)?0:-(a.visualVx||0)*.069-.056*(a.rack||0);
  // The skid is scored immediately. Inertia belongs to the drawing, not the input.
- const yaw=clamp(steer-.237*cut-swing*(.435+.264*room),-.836,.836);
+ const yaw=clamp(steer-.237*cut-swing*(.435+.345*room),-.836,.836);
  const slip=mix(a.driftYaw||0,yaw,1-Math.exp(-dt*30));
  a.driftYaw=slip;
  a.slipYaw=clamp(slip-(a.yawOffset||0),-1.36,1.36);
@@ -9500,6 +9521,9 @@ function cornerPose(a){
  // Small taps and the outward pull of a curve must not flap the driver.
  const magnitude=abs(v),turnV=v*ease((magnitude-.13)/.55);
  settlePose(a,'visualVx',19,turnV,dt);
+ // The road steering angle clears at takeoff. Let the driver's gaze
+ // settle through that transition without retaining any steering input.
+ if(a===me)settlePose(a,'cabYaw',30,clamp((a.yawOffset||0)*.88,-.78,.78),dt);
  const manual=a===me||!!duel;
  const input=grounded?(manual?clamp(a===me?wheelVal:(duel?.drivers?.[a.slot]?.wheel??a.driftAngle/slideLimit),-1,1):clamp(a.visualVx*.53+curve*speed,-1,1)):0;
  if(course===1)a.airSteer=mix(a.airSteer||0,a.vx,1-Math.exp(-dt*13));
@@ -14296,7 +14320,7 @@ function frameSkyCar(a){
 function seatCamera(d){
  const a=me,g=a.flight;
  const sway=course===1?(a.airSteer||0):(a.visualVx||0);
- routeAnchor(d,a.x*6.55,.02+lift(a),a,-clamp((a.yawOffset||0)*.88,-.78,.78)-.024*(a.rack||0));
+ routeAnchor(d,a.x*6.55,.02+lift(a),a,-(a.cabYaw||0)-.024*(a.rack||0));
  // Lean into a stunt, keeping the horizon readable even during a stun.
  const landEase=(course===2||course===3)&&g?ease((d-g.z)/10)*ease((g.end-d)/16):1;
  const inSky=g?.sky?skyBlend(d,g):0;
@@ -14317,7 +14341,7 @@ function seatCamera(d){
  cam.up.set(0,1,0).transformDirection(cabMatrix);
  // Use one fixed horizon for the whole star course, including vertical entries.
  cam.lookAt(povEye.set(-sway*.5-(crossingOn&&drawbridgeOn&&course===2?1.65*ease((d-sunsetWeave.end-310)/44)*ease((sunsetWeave.end+500-d)/60):0)+(course===2?clamp(switchYaw(d+10)-switchYaw(d),-.43,.43)*4.1:course===3?orbitLook(d,7)*1.19:0),y-(course===3?.42:1.27),-10).applyMatrix4(cabMatrix));
- cam.rotateZ(-.012*(a.bank||0));cam.clearViewOffset();cam.fov=free*10+over*8+(port?87:course===3?70:68)+paceCam*4+rushCam*7;
+ cam.rotateZ(-.012*(a.bank||0));cam.clearViewOffset();cam.fov=free*10+over*8+(port?87:course===3?70:68)+paceCam*4+rushCam*7+jetKick()*1.7;
 }
 function interior(a){
  const f=paintwork[a.id],accent=animals[a.id][9],paw=armsPaint[a.id],vel=min(1,a.v/(cruise+nitroGain));
@@ -14667,7 +14691,7 @@ function render3(){
    look[1]+=4*sin(me.spanTilt)+sinking*max(0,-me.spanY-4)
   }
  }
- cam.lookAt(...look);cam.rotateZ(-(me.bank||0)*.014);cam.fov=rejoin*6+breach*11+rush*(port?10:14)-dropRig*2-bayView*5.5+surfaceView*17+(port?max(60,min(82,42*H/W)):54)+sweepCam*17+(course===3?(port?6:8):0)+paceCam*2.9+rushCam*2.35+(me.flight&&!me.flight.down?6*sin(me.air*PI):0);
+ cam.lookAt(...look);cam.rotateZ(-(me.bank||0)*.014);cam.fov=rejoin*6+breach*11+rush*(port?10:14)-dropRig*2-bayView*5.5+surfaceView*17+(port?max(60,min(82,42*H/W)):54)+sweepCam*17+(course===3?(port?6:8):0)+paceCam*2.9+rushCam*5.25+jetKick()*2.8+(me.flight&&!me.flight.down?6*sin(me.air*PI):0);
  if(cockpit){seatCamera(d);if(!me.ball)interior(me)}else cam.setViewOffset(W,H,0,H*(inBay()?(port?.079:.094+.034*(1-ease((d-16)/29))):course===1?(port?.037:.046)-(me.flight?.sky?skyBlend(d,me.flight)*.052:0):port?.065:course===3?.055:.105),W,H);
  cam.updateProjectionMatrix();cam.updateMatrixWorld();
  if(!cockpit)holdChassis(me,gridCam,sweepCam);
